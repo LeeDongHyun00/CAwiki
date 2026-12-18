@@ -3,154 +3,753 @@
   "hook": "코드가 브라우저까지 실려 가는 길. 빌드로 짐을 싸고, 해시와 캐시 규칙으로 CDN에 태운다.",
   "sections": {
     "inmap": [
-      { "type": "flow", "dir": "v", "title": "소스에서 브라우저까지",
+      {
+        "type": "flow",
+        "dir": "v",
+        "title": "소스에서 브라우저까지",
         "nodes": [
-          { "label": "소스: 수백 개 모듈", "edge": "빌드: 변환, 묶기, 털기, 압축 (26.1, 26.3)" },
-          { "label": "결과 파일들", "sub": "`index.html` 이름 고정·no-cache / `main.3f9a2c.js` 해시·1년 캐시 / `checkout.c27e10.js` 필요할 때만 / 이미지·폰트", "tone": "accent" },
-          { "label": "원본 저장소" },
-          { "label": "CDN", "sub": "압축, HTTP/2, 가까운 곳에서 전달 (26.5)" },
-          { "label": "브라우저" }
+          {
+            "label": "소스: 수백 개 모듈",
+            "edge": "빌드: 변환, 묶기, 털기, 압축 (26.1, 26.3)"
+          },
+          {
+            "label": "결과 파일들",
+            "sub": "`index.html` 이름 고정·no-cache / `main.3f9a2c.js` 해시·1년 캐시 / `checkout.c27e10.js` 필요할 때만 / 이미지·폰트",
+            "tone": "accent"
+          },
+          {
+            "label": "원본 저장소"
+          },
+          {
+            "label": "CDN",
+            "sub": "압축, HTTP/2, 가까운 곳에서 전달 (26.5)"
+          },
+          {
+            "label": "브라우저"
+          }
         ],
-        "caption": "서드파티 스크립트는 우리 빌드를 거치지 않고 직접 끼어듭니다(26.7)." },
-      { "type": "triage", "title": "부품별 고장과 확인",
-        "heads": ["잘못되면 보이는 것", "부품", "확인"],
+        "caption": "서드파티 스크립트는 우리 빌드를 거치지 않고 직접 끼어듭니다(26.7)."
+      },
+      {
+        "type": "triage",
+        "title": "부품별 고장과 확인",
+        "heads": [
+          "잘못되면 보이는 것",
+          "부품",
+          "확인"
+        ],
         "rows": [
-          { "symptom": "첫 화면이 늦음, 느린 기기에서 특히", "cause": "번들 크기 (26.3)", "check": "번들 분석, 파일별 kB" },
-          { "symptom": "안 쓰는 페이지 코드까지 받음", "cause": "코드 스플리팅 (26.2)", "check": "Coverage 탭 미사용 비율" },
-          { "symptom": "배포 후 옛 화면, 또는 매번 전부 다운로드", "cause": "파일 이름 해시와 캐시 (26.4)", "check": "파일별 Cache-Control", "tone": "bad" },
-          { "symptom": "파일이 원본 크기 그대로 감", "cause": "압축과 전송 (26.5)", "check": "content-encoding 헤더" },
-          { "symptom": "큰 원본 전송, 글자가 늦게 나타남", "cause": "이미지와 폰트 (26.6)", "check": "실제 크기 vs 표시 크기" },
-          { "symptom": "남의 서버가 느리면 화면이 멈춤", "cause": "서드파티 (26.7)", "check": "출처별 실행 시간" }
-        ] },
-      { "type": "callout", "tone": "accent",
+          {
+            "symptom": "첫 화면이 늦음, 느린 기기에서 특히",
+            "cause": "번들 크기 (26.3)",
+            "check": "번들 분석, 파일별 kB"
+          },
+          {
+            "symptom": "안 쓰는 페이지 코드까지 받음",
+            "cause": "코드 스플리팅 (26.2)",
+            "check": "Coverage 탭 미사용 비율"
+          },
+          {
+            "symptom": "배포 후 옛 화면, 또는 매번 전부 다운로드",
+            "cause": "파일 이름 해시와 캐시 (26.4)",
+            "check": "파일별 Cache-Control",
+            "tone": "bad"
+          },
+          {
+            "symptom": "파일이 원본 크기 그대로 감",
+            "cause": "압축과 전송 (26.5)",
+            "check": "content-encoding 헤더"
+          },
+          {
+            "symptom": "큰 원본 전송, 글자가 늦게 나타남",
+            "cause": "이미지와 폰트 (26.6)",
+            "check": "실제 크기 vs 표시 크기"
+          },
+          {
+            "symptom": "남의 서버가 느리면 화면이 멈춤",
+            "cause": "서드파티 (26.7)",
+            "check": "출처별 실행 시간"
+          },
+          {
+            "symptom": "함수 하나만 썼는데 라이브러리 전체가 들어옴, 배포하면 CSS가 사라짐",
+            "cause": "모듈 형식과 부수 효과 선언 (26.1)",
+            "check": "번들 분석, `sideEffects`",
+            "tone": "warn"
+          },
+          {
+            "symptom": "중요한 자원이 밀림, 같은 파일을 두 번 받음",
+            "cause": "리소스 힌트 남용 (26.5)",
+            "check": "콘솔의 미사용 `preload` 경고"
+          },
+          {
+            "symptom": "코드는 그대로인데 번들이 달라짐",
+            "cause": "잠금 파일 (26.3)",
+            "check": "CI가 `npm ci`를 쓰는지"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "accent",
         "text": "HTML은 캐시하지 않고, **이름에 해시가 붙은 파일은 영원히** 캐시합니다.",
-        "sub": "이 한 쌍이 프론트엔드 배포의 기본입니다." }
+        "sub": "이 한 쌍이 프론트엔드 배포의 기본입니다."
+      }
     ],
     "s26-1": [
-      { "type": "flow", "title": "빌드가 하는 일",
+      {
+        "type": "flow",
+        "title": "빌드가 하는 일",
         "nodes": [
-          { "label": "트랜스파일", "sub": "TS, JSX, 최신 문법 → 브라우저용 JS" },
-          { "label": "번들링", "sub": "많은 모듈 → 적은 파일" },
-          { "label": "트리 셰이킹", "sub": "안 쓰는 코드 제거" },
-          { "label": "압축(minify)", "sub": "공백·주석 제거, 변수명 단축" },
-          { "label": "자산 처리", "sub": "CSS 추출, 이미지 최적화, 파일명 해시" }
+          {
+            "label": "트랜스파일",
+            "sub": "TS, JSX, 최신 문법 → 브라우저용 JS"
+          },
+          {
+            "label": "번들링",
+            "sub": "많은 모듈 → 적은 파일"
+          },
+          {
+            "label": "트리 셰이킹",
+            "sub": "안 쓰는 코드 제거"
+          },
+          {
+            "label": "압축(minify)",
+            "sub": "공백·주석 제거, 변수명 단축"
+          },
+          {
+            "label": "자산 처리",
+            "sub": "CSS 추출, 이미지 최적화, 파일명 해시"
+          }
         ],
-        "caption": "Webpack, Vite, esbuild, Rollup, Turbopack. 도구는 바뀌어도 하는 일은 같습니다." }
+        "caption": "Webpack, Vite, esbuild, Rollup, Turbopack. 도구는 바뀌어도 하는 일은 같습니다."
+      },
+      {
+        "type": "flow",
+        "title": "트리 셰이킹이 되려면 넷 다 맞아야",
+        "nodes": [
+          {
+            "label": "ES 모듈",
+            "sub": "`import`/`export` 그대로. 중간에 CommonJS로 바뀌면 실패"
+          },
+          {
+            "label": "부수 효과 선언",
+            "sub": "`\"sideEffects\": false`면 안 쓰는 모듈을 통째로 건너뜀",
+            "tone": "accent"
+          },
+          {
+            "label": "예외 적기",
+            "sub": "`[\"*.css\"]`. 안 적으면 운영 빌드에서 CSS가 사라짐",
+            "tone": "bad"
+          },
+          {
+            "label": "운영 모드 + 압축",
+            "sub": "표시는 번들러가, 삭제는 압축 도구가"
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "소스맵: 만들되 공개하지 않는다",
+        "headers": [
+          "설정",
+          "만들어지는 것",
+          "쓰는 곳"
+        ],
+        "rows": [
+          [
+            "`source-map`",
+            "완전한 소스맵 + 참조 주석",
+            "`.map` 접근을 서버에서 막아야 함"
+          ],
+          [
+            "`hidden-source-map`",
+            "완전한 소스맵, 참조 주석 없음",
+            "오류 수집 도구에만 올림 (31장)"
+          ],
+          [
+            "`nosources-source-map`",
+            "원본 코드가 빠진 소스맵",
+            "파일명·줄 번호만 복원"
+          ]
+        ]
+      }
     ],
     "s26-2": [
-      { "type": "branch", "title": "한 파일을 어떻게 나누나",
-        "from": { "label": "앱 전체 한 파일", "sub": "첫 화면에 필요 없는 코드까지 받음", "tone": "bad" },
+      {
+        "type": "branch",
+        "title": "한 파일을 어떻게 나누나",
+        "from": {
+          "label": "앱 전체 한 파일",
+          "sub": "첫 화면에 필요 없는 코드까지 받음",
+          "tone": "bad"
+        },
         "to": [
-          { "label": "경로별 분할", "sub": "방문한 페이지의 코드만" },
-          { "label": "컴포넌트 지연 로딩", "sub": "모달, 에디터, 차트는 `import()`로" },
-          { "label": "공통 청크 분리", "sub": "잘 안 바뀌는 프레임워크 → 캐시 오래 유지" }
-        ] },
-      { "type": "callout", "tone": "warn",
-        "text": "너무 잘게 쪼개면 **요청 수가 늘어** 오히려 느려집니다. 균형이 필요합니다." }
+          {
+            "label": "경로별 분할",
+            "sub": "방문한 페이지의 코드만"
+          },
+          {
+            "label": "컴포넌트 지연 로딩",
+            "sub": "모달, 에디터, 차트는 `import()`로"
+          },
+          {
+            "label": "공통 청크 분리",
+            "sub": "잘 안 바뀌는 프레임워크 → 캐시 오래 유지"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "text": "너무 잘게 쪼개면 **요청 수가 늘어** 오히려 느려집니다. 균형이 필요합니다.",
+        "sub": "webpack 기본: 공유되거나 `node_modules`에서 왔고, 20kB를 넘고, 병렬 요청이 30개 이하일 때만 나눕니다."
+      },
+      {
+        "type": "triage",
+        "title": "나눈 청크가 만드는 세 가지 문제",
+        "heads": [
+          "보이는 것",
+          "원인",
+          "처방"
+        ],
+        "rows": [
+          {
+            "symptom": "청크들이 계단처럼 차례로 출발",
+            "cause": "받아 봐야 다음 청크를 알게 되는 폭포",
+            "check": "`modulepreload`, 공통 청크를 나란히 요청",
+            "tone": "warn"
+          },
+          {
+            "symptom": "안 바꾼 라이브러리 청크의 해시가 바뀜",
+            "cause": "런타임 코드가 섞임, 모듈 id가 순서로 매겨짐",
+            "check": "`runtimeChunk: 'single'`, `moduleIds: 'deterministic'`"
+          },
+          {
+            "symptom": "배포 뒤 화면 이동이 실패",
+            "cause": "옛 페이지가 없어진 청크를 요청",
+            "check": "옛 자산 보존(30장), `vite:preloadError`에서 새로 고침",
+            "tone": "bad"
+          }
+        ]
+      }
     ],
     "s26-3": [
-      { "type": "cards", "title": "번들 크기를 지키는 습관",
+      {
+        "type": "cards",
+        "title": "번들 크기를 지키는 습관",
         "items": [
-          { "title": "번들 분석 도구로 눈으로 확인", "body": "날짜 라이브러리, 아이콘 묶음이 통째로 든 경우가 흔함" },
-          { "title": "추가 전에 크기와 대안 확인" },
-          { "title": "CI에 번들 크기 예산", "body": "초기 JS가 일정 크기를 넘으면 병합을 막음", "tone": "accent" },
-          { "title": "지원 브라우저 범위 정하기", "body": "불필요한 폴리필과 구형 문법 변환 줄이기" }
-        ] },
-      { "type": "callout", "tone": "warn", "text": "규칙이 없으면 번들은 **반드시 커집니다**." }
+          {
+            "title": "번들 분석 도구로 눈으로 확인",
+            "body": "날짜 라이브러리, 아이콘 묶음이 통째로 든 경우가 흔함"
+          },
+          {
+            "title": "추가 전에 크기와 대안 확인"
+          },
+          {
+            "title": "CI에 번들 크기 예산",
+            "body": "초기 JS가 일정 크기를 넘으면 병합을 막음",
+            "tone": "accent"
+          },
+          {
+            "title": "지원 브라우저 범위 정하기",
+            "body": "문법 변환과 폴리필은 따로. Vite는 문법만 바꾸고 폴리필은 넣지 않음"
+          },
+          {
+            "title": "중복 의존성 합치기",
+            "body": "`npm find-dupes`로 보고 `npm dedupe`. 범위가 안 겹치면 버전을 맞춤"
+          },
+          {
+            "title": "CI는 `npm ci`",
+            "body": "잠금 파일대로 설치. 어긋나면 실패. 같은 커밋이 같은 번들을 냄",
+            "tone": "accent"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "text": "규칙이 없으면 번들은 **반드시 커집니다**."
+      },
+      {
+        "type": "scale",
+        "linear": true,
+        "title": "예산의 기준과 웹의 현실 (JS)",
+        "items": [
+          {
+            "label": "출발점 예산",
+            "value": 170,
+            "display": "170KB: 보급형 기기 + 3G에서 5초",
+            "tone": "ok"
+          },
+          {
+            "label": "2024년 웹 중앙값(홈, 모바일)",
+            "value": 558,
+            "display": "558KB",
+            "tone": "warn"
+          },
+          {
+            "label": "2024년 웹 중앙값(홈, 데스크톱)",
+            "value": 613,
+            "display": "613KB",
+            "tone": "warn"
+          }
+        ],
+        "caption": "예산 170KB는 첫 화면에 꼭 필요한 자원 전체의 압축 후 크기입니다. 평균만큼만 해도 이미 몇 배입니다."
+      }
     ],
     "s26-4": [
-      { "type": "compare", "title": "표준 캐시 패턴",
+      {
+        "type": "compare",
+        "title": "표준 캐시 패턴",
         "cols": [
-          { "title": "JS, CSS, 이미지", "sub": "`app.3f9a1c.js` (내용 해시)", "tone": "ok", "points": ["`public, max-age=31536000, immutable`", "내용이 바뀌면 이름이 바뀌므로 영원히 캐시해도 안전"] },
-          { "title": "HTML", "sub": "`index.html`", "tone": "accent", "points": ["`no-cache` (매번 재검증)", "최신 자산 이름을 가리키는 입구"], "foot": "길게 캐시하면 배포해도 옛 버전에 갇힘" }
-        ] },
-      { "type": "timeline", "title": "배포하면 무엇이 바뀌나",
+          {
+            "title": "JS, CSS, 이미지",
+            "sub": "`app.3f9a1c.js` (내용 해시)",
+            "tone": "ok",
+            "points": [
+              "`public, max-age=31536000, immutable`",
+              "내용이 바뀌면 이름이 바뀌므로 영원히 캐시해도 안전"
+            ]
+          },
+          {
+            "title": "HTML",
+            "sub": "`index.html`",
+            "tone": "accent",
+            "points": [
+              "`no-cache` (매번 재검증)",
+              "최신 자산 이름을 가리키는 입구"
+            ],
+            "foot": "길게 캐시하면 배포해도 옛 버전에 갇힘"
+          }
+        ]
+      },
+      {
+        "type": "timeline",
+        "title": "배포하면 무엇이 바뀌나",
         "items": [
-          { "t": "배포 전", "label": "`index.html` → `app.3f9a1c.js`" },
-          { "t": "배포 후", "label": "`index.html` → `app.b72e40.js`", "sub": "HTML만 새로 받으면 새 버전으로 전환", "tone": "ok" },
-          { "t": "열어 둔 탭", "label": "옛 HTML이 옛 파일 이름을 요청", "sub": "옛 자산은 한동안 남겨 둠 (30장)", "tone": "warn" }
-        ] }
+          {
+            "t": "배포 전",
+            "label": "`index.html` → `app.3f9a1c.js`"
+          },
+          {
+            "t": "배포 후",
+            "label": "`index.html` → `app.b72e40.js`",
+            "sub": "HTML만 새로 받으면 새 버전으로 전환",
+            "tone": "ok"
+          },
+          {
+            "t": "열어 둔 탭",
+            "label": "옛 HTML이 옛 파일 이름을 요청",
+            "sub": "옛 자산은 한동안 남겨 둠 (30장)",
+            "tone": "warn"
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "헷갈리는 캐시 지시어",
+        "headers": [
+          "응답 헤더",
+          "실제 뜻",
+          "쓰는 곳"
+        ],
+        "rows": [
+          [
+            "(없음)",
+            "마지막 수정 뒤 지난 시간의 10%쯤을 알아서 캐시",
+            "쓰지 않음. 항상 명시"
+          ],
+          [
+            "`no-cache`",
+            "저장하되 쓸 때마다 서버에 확인(`304`)",
+            "HTML"
+          ],
+          [
+            "`no-store`",
+            "저장 금지. 뒤로 가기 캐시도 막힘",
+            "민감한 응답만"
+          ],
+          [
+            "`immutable`",
+            "새로 고침 때도 재확인 생략",
+            "이름에 해시가 있는 파일만"
+          ],
+          [
+            "`no-cache, private`",
+            "공용 캐시에 넣지 않음",
+            "로그인 뒤의 HTML"
+          ]
+        ],
+        "caption": "nginx의 `add_header`는 현재 블록에 하나라도 있으면 바깥 블록의 것을 물려받지 않습니다. 경로마다 `curl -I`로 확인합니다."
+      }
     ],
     "s26-5": [
-      { "type": "flow", "title": "정적 자산의 길",
-        "nodes": [
-          { "label": "객체 스토리지", "sub": "21장" },
-          { "label": "CDN", "sub": "오리진 부하가 거의 없음", "tone": "accent" },
-          { "label": "브라우저" }
-        ] },
-      { "type": "scale", "linear": true, "title": "텍스트 압축(Brotli, gzip)",
+      {
+        "type": "triage",
+        "title": "압축을 켰는데 안 걸린다 (nginx 기본값)",
+        "heads": [
+          "보이는 것",
+          "원인",
+          "설정"
+        ],
+        "rows": [
+          {
+            "symptom": "모든 응답이 원본 크기",
+            "cause": "`gzip` 기본은 off",
+            "check": "`gzip on`",
+            "tone": "bad"
+          },
+          {
+            "symptom": "HTML만 압축됨",
+            "cause": "`gzip_types` 기본은 `text/html`뿐",
+            "check": "JS, CSS, JSON, SVG 타입 추가",
+            "tone": "bad"
+          },
+          {
+            "symptom": "CDN이 압축 안 된 원본을 받아 감",
+            "cause": "`gzip_proxied` 기본은 off",
+            "check": "`gzip_proxied any`",
+            "tone": "warn"
+          },
+          {
+            "symptom": "압축본이 엉뚱한 곳에 캐시됨",
+            "cause": "`Vary: Accept-Encoding` 없음",
+            "check": "`gzip_vary on`"
+          }
+        ],
+        "caption": "정적 자산은 객체 스토리지(21장)에 두고 CDN이 내보냅니다. 응답에 `content-encoding`이 있는지 CDN 주소와 원본 주소 양쪽에서 확인합니다."
+      },
+      {
+        "type": "scale",
+        "linear": true,
+        "title": "텍스트 압축(Brotli, gzip)",
         "items": [
-          { "label": "원본", "value": 100, "display": "100%" },
-          { "label": "압축 후", "value": 30, "display": "보통 70% 이상 줄어듦", "tone": "ok" }
-        ] },
-      { "type": "cards",
+          {
+            "label": "원본",
+            "value": 100,
+            "display": "100%"
+          },
+          {
+            "label": "압축 후",
+            "value": 30,
+            "display": "보통 70% 이상 줄어듦",
+            "tone": "ok"
+          }
+        ]
+      },
+      {
+        "type": "cards",
+        "title": "전송과 힌트",
         "items": [
-          { "title": "HTTP/2, HTTP/3", "body": "다중화로 동시에 받음. 파일 합치기·도메인 분산은 덜 필요" },
-          { "title": "도메인마다 DNS·TLS 비용", "body": "꼭 필요한 곳에 `preconnect`" }
-        ] }
+          {
+            "title": "HTTP/2, HTTP/3",
+            "body": "다중화로 동시에 받음. 파일 합치기·도메인 분산은 덜 필요"
+          },
+          {
+            "title": "도메인마다 DNS·TLS 비용",
+            "body": "곧 쓸 핵심 출처 몇 곳에만 `preconnect`. 10초 안에 안 쓰면 닫힘"
+          },
+          {
+            "title": "`preload`는 강제 요청",
+            "body": "많이 걸면 중요한 자원과 대역폭을 나눠 씀. 늦게 발견되는 자원에만",
+            "tone": "warn"
+          },
+          {
+            "title": "`as`, `crossorigin` 누락",
+            "body": "우선순위가 어긋나고 같은 파일을 두 번 받음. 폰트는 `crossorigin` 필수",
+            "tone": "bad"
+          },
+          {
+            "title": "미사용 `preload`",
+            "body": "`load` 뒤 3초쯤 지나면 콘솔에 경고"
+          }
+        ]
+      }
     ],
     "s26-6": [
-      { "type": "tree", "title": "페이지 용량의 대부분은 이미지",
-        "root": { "label": "이미지, 폰트, 영상",
+      {
+        "type": "tree",
+        "title": "홈 화면에서 가장 큰 종류는 이미지",
+        "root": {
+          "label": "이미지, 폰트, 영상",
           "children": [
-            { "label": "이미지", "children": [
-              { "label": "포맷", "sub": "사진은 AVIF·WebP, 아이콘은 SVG" },
-              { "label": "반응형", "sub": "`srcset`, `sizes`로 화면에 맞는 해상도" },
-              { "label": "크기 명시", "sub": "`width`, `height`로 자리 확보 (CLS, 27장)" },
-              { "label": "이미지 CDN", "sub": "URL 파라미터로 크기·포맷 즉석 변환" }
-            ] },
-            { "label": "폰트", "sub": "한글은 수 MB", "children": [
-              { "label": "서브셋 + WOFF2" },
-              { "label": "`font-display: swap`", "sub": "글자 먼저 표시" }
-            ] },
-            { "label": "영상", "sub": "HLS·DASH로 잘게 나눠 속도에 맞는 화질" }
-          ] } },
-      { "type": "compare", "title": "이미지 위치에 따라 반대로",
+            {
+              "label": "이미지",
+              "children": [
+                {
+                  "label": "포맷",
+                  "sub": "사진은 AVIF·WebP, 아이콘은 SVG"
+                },
+                {
+                  "label": "반응형",
+                  "sub": "`srcset`, `sizes`로 화면에 맞는 해상도"
+                },
+                {
+                  "label": "크기 명시",
+                  "sub": "`width`, `height`로 자리 확보 (CLS, 27장)"
+                },
+                {
+                  "label": "이미지 CDN",
+                  "sub": "URL 파라미터로 크기·포맷 즉석 변환"
+                }
+              ]
+            },
+            {
+              "label": "폰트",
+              "sub": "한글은 수 MB",
+              "children": [
+                {
+                  "label": "서브셋 + WOFF2"
+                },
+                {
+                  "label": "`font-display: swap`",
+                  "sub": "글자 먼저 표시"
+                }
+              ]
+            },
+            {
+              "label": "영상",
+              "sub": "HLS·DASH로 잘게 나눠 속도에 맞는 화질"
+            }
+          ]
+        },
+        "caption": "안쪽 페이지에서는 JS가 이미지보다 큰 경우가 흔합니다. 우리 페이지에서 직접 잽니다."
+      },
+      {
+        "type": "compare",
+        "title": "이미지 위치에 따라 반대로",
         "cols": [
-          { "title": "첫 화면 대표 이미지", "tone": "accent", "points": ["지연시키지 않음", "`fetchpriority=\"high\"`"] },
-          { "title": "화면 밖 이미지", "points": ["`loading=\"lazy\"`", "가까워지면 받음"] }
-        ] }
+          {
+            "title": "첫 화면 대표 이미지",
+            "tone": "accent",
+            "points": [
+              "지연시키지 않음",
+              "`fetchpriority=\"high\"`"
+            ]
+          },
+          {
+            "title": "화면 밖 이미지",
+            "points": [
+              "`loading=\"lazy\"`",
+              "보일 때가 아니라 가까워질 때 받음(크롬: 4G 1250px, 3G 이하 2500px)",
+              "`width`, `height`가 없으면 전부 한꺼번에 받음"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "`font-display`: 폰트가 오기 전의 글자",
+        "headers": [
+          "값",
+          "글자를 숨기는 시간",
+          "웹폰트로 바꿔 주는 시간",
+          "결과"
+        ],
+        "rows": [
+          [
+            "`block`",
+            "2~3초",
+            "계속",
+            "글자가 늦게 보임"
+          ],
+          [
+            "`swap`",
+            "없음",
+            "계속",
+            "바로 보이지만 바뀌며 밀릴 수 있음"
+          ],
+          [
+            "`fallback`",
+            "약 100ms",
+            "3초",
+            "못 오면 대체 글꼴 그대로"
+          ],
+          [
+            "`optional`",
+            "약 100ms",
+            "없음",
+            "밀림 없음. 웹폰트를 못 볼 수 있음"
+          ]
+        ],
+        "caption": "지정하지 않으면 크롬·파이어폭스는 최대 3초, 사파리는 폰트가 올 때까지 글자를 숨깁니다. 폰트는 CSS를 다 받아야 발견되는 늦은 자원입니다."
+      }
     ],
     "s26-7": [
-      { "type": "flow", "title": "통제 밖의 코드",
+      {
+        "type": "flow",
+        "title": "통제 밖의 코드",
         "nodes": [
-          { "label": "서드파티", "sub": "광고, 분석, 채팅, A/B 테스트" },
-          { "label": "그쪽 서버 장애·지연", "tone": "warn" },
-          { "label": "우리 페이지가 멈춤", "tone": "bad" }
-        ] },
-      { "type": "cards", "title": "다루는 법",
+          {
+            "label": "서드파티",
+            "sub": "광고, 분석, 채팅, A/B 테스트"
+          },
+          {
+            "label": "그쪽 서버 장애·지연",
+            "tone": "warn"
+          },
+          {
+            "label": "우리 페이지가 멈춤",
+            "tone": "bad"
+          }
+        ]
+      },
+      {
+        "type": "cards",
+        "title": "다루는 법",
         "items": [
-          { "title": "`async`·`defer`로", "body": "가능하면 사용자 상호작용 이후에" },
-          { "title": "추가 승인 절차와 정기 점검", "body": "태그 매니저로 누구나 넣게 두면 통제가 사라짐" },
-          { "title": "보안 문제", "body": "29장", "tone": "muted" }
-        ] }
+          {
+            "title": "`defer`가 기본, `async`는 일찍 돌아야 할 때만",
+            "body": "`async`는 받자마자 실행되어 문서 해석을 끊음. 가능하면 상호작용 이후에"
+          },
+          {
+            "title": "파사드",
+            "body": "겉모습만 먼저. 마우스를 올리면 미리 연결, 누르면 진짜를 로드",
+            "tone": "ok"
+          },
+          {
+            "title": "직접 호스팅은 양날",
+            "body": "연결 비용이 사라지지만 수정과 보안 패치가 자동으로 오지 않음",
+            "tone": "warn"
+          },
+          {
+            "title": "추가 승인 절차와 정기 점검",
+            "body": "태그 매니저로 누구나 넣게 두면 통제가 사라짐"
+          },
+          {
+            "title": "보안 문제",
+            "body": "29장",
+            "tone": "muted"
+          }
+        ]
+      },
+      {
+        "type": "scale",
+        "linear": true,
+        "title": "한 페이지가 부르는 서드파티 수 (2024년 중앙값)",
+        "items": [
+          {
+            "label": "상위 백만 사이트",
+            "value": 27,
+            "display": "27개"
+          },
+          {
+            "label": "상위 천 사이트",
+            "value": 66,
+            "display": "66개",
+            "tone": "warn"
+          }
+        ],
+        "caption": "웹 페이지의 92%가 서드파티를 하나 이상 씁니다."
+      }
     ],
     "practice": [
-      { "type": "cmds", "title": "무엇이 들었는지 보기",
+      {
+        "type": "cmds",
+        "title": "무엇이 들었는지 보기",
         "items": [
-          { "cmd": "npx vite-bundle-visualizer", "what": "Vite / Rollup 번들 지도" },
-          { "cmd": "npx webpack --profile --json=dist/stats.json", "what": "webpack 통계 파일 생성" },
-          { "cmd": "npx webpack-bundle-analyzer dist/stats.json", "what": "webpack 번들 지도" },
-          { "cmd": "npx bundle-phobia-cli date-fns", "what": "설치 전에 패키지 크기 확인" },
-          { "cmd": "npm ls <패키지>", "what": "같은 라이브러리 두 버전 확인" },
-          { "cmd": "curl -I https://example.com/assets/app.8b21d0.js", "what": "캐시 헤더 확인" }
-        ] },
-      { "type": "matrix", "title": "큰 사각형부터: 발견 → 조치",
-        "headers": ["발견한 것", "조치"],
-        "rows": [
-          ["라이브러리 전체 (`import _ from 'lodash'`)", "필요한 함수만 (`lodash-es/debounce`)"],
-          ["날짜 라이브러리의 모든 언어 파일", "쓰는 로케일만, 또는 `Intl`"],
-          ["일부 화면에서만 쓰는 큰 라이브러리", "동적 `import()`로 분리"],
-          ["같은 라이브러리가 두 버전", "`npm ls`로 확인 후 버전 통일"],
-          ["필요 없는 폴리필", "browserslist 갱신"]
-        ] },
-      { "type": "scale", "linear": true, "title": "첫 화면 JS: 지금과 CI 예산",
-        "items": [
-          { "label": "상황 1의 첫 화면 JS", "value": 1200, "display": "1.2MB", "tone": "bad" },
-          { "label": "size-limit 예산 (JS)", "value": 170, "display": "170 kB", "tone": "ok" },
-          { "label": "size-limit 예산 (CSS)", "value": 30, "display": "30 kB", "tone": "ok" }
+          {
+            "cmd": "npx vite-bundle-visualizer",
+            "what": "Vite / Rollup 번들 지도"
+          },
+          {
+            "cmd": "npx webpack --profile --json=dist/stats.json",
+            "what": "webpack 통계 파일 생성"
+          },
+          {
+            "cmd": "npx webpack-bundle-analyzer dist/stats.json",
+            "what": "webpack 번들 지도"
+          },
+          {
+            "cmd": "npx bundle-phobia-cli date-fns",
+            "what": "설치 전에 패키지 크기 확인"
+          },
+          {
+            "cmd": "npm ls <패키지>",
+            "what": "같은 라이브러리 두 버전 확인"
+          },
+          {
+            "cmd": "curl -I https://example.com/assets/app.8b21d0.js",
+            "what": "캐시 헤더 확인"
+          },
+          {
+            "cmd": "curl -sI -H 'Accept-Encoding: br, gzip' <URL> | grep -i content-encoding",
+            "what": "압축이 실제로 걸렸는지"
+          },
+          {
+            "cmd": "npm find-dupes",
+            "what": "합칠 수 있는 중복 의존성"
+          },
+          {
+            "cmd": "npm ci",
+            "what": "CI에서 잠금 파일대로 설치"
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "큰 사각형부터: 발견 → 조치",
+        "headers": [
+          "발견한 것",
+          "조치"
         ],
-        "caption": "예산을 넘는 PR은 빌드가 실패하고, 예산을 올릴 때는 이유를 적게 합니다." }
+        "rows": [
+          [
+            "라이브러리 전체 (`import _ from 'lodash'`)",
+            "필요한 함수만 (`lodash-es/debounce`)"
+          ],
+          [
+            "날짜 라이브러리의 모든 언어 파일",
+            "쓰는 로케일만, 또는 `Intl`"
+          ],
+          [
+            "일부 화면에서만 쓰는 큰 라이브러리",
+            "동적 `import()`로 분리"
+          ],
+          [
+            "같은 라이브러리가 두 버전",
+            "`npm ls`로 확인 후 버전 통일"
+          ],
+          [
+            "필요 없는 폴리필",
+            "browserslist 갱신"
+          ],
+          [
+            "함수 하나만 썼는데 라이브러리가 통째로",
+            "ES 모듈 빌드와 `sideEffects` 선언 확인, 변환 설정이 `require`로 바꾸는지"
+          ],
+          [
+            "JS가 원본 크기로 전송됨",
+            "`gzip_types`, `gzip_proxied`, `gzip_vary` 확인"
+          ]
+        ]
+      },
+      {
+        "type": "scale",
+        "linear": true,
+        "title": "첫 화면 JS: 지금과 CI 예산",
+        "items": [
+          {
+            "label": "상황 1의 첫 화면 JS",
+            "value": 1200,
+            "display": "1.2MB",
+            "tone": "bad"
+          },
+          {
+            "label": "size-limit 예산 (JS)",
+            "value": 170,
+            "display": "170 kB",
+            "tone": "ok"
+          },
+          {
+            "label": "size-limit 예산 (CSS)",
+            "value": 30,
+            "display": "30 kB",
+            "tone": "ok"
+          }
+        ],
+        "caption": "예산을 넘는 PR은 빌드가 실패하고, 예산을 올릴 때는 이유를 적게 합니다."
+      }
     ]
   }
 }

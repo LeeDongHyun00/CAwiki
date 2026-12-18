@@ -3,151 +3,816 @@
   "hook": "브라우저 상자를 연다. 받은 코드를 화소로 바꾸는 파이프라인과, 하나뿐인 메인 스레드.",
   "sections": {
     "inmap": [
-      { "type": "layers", "title": "브라우저 상자의 안쪽",
+      {
+        "type": "layers",
+        "title": "브라우저 상자의 안쪽",
         "items": [
-          { "tag": "24.6", "label": "네트워크", "sub": "HTML, CSS, JS, 이미지를 받아 옴" },
-          { "tag": "24.2", "label": "렌더링 파이프라인", "sub": "DOM + CSSOM → 렌더 트리 → 레이아웃 → 페인트 → 합성" },
-          { "tag": "24.3", "label": "메인 스레드: 하나뿐", "sub": "작업 큐 → 이벤트 루프 → 콜 스택. JS와 렌더링이 나눠 씀", "tone": "accent" },
-          { "tag": "24.4", "label": "힙 메모리", "sub": "안 쓰는 객체는 가비지 컬렉터가 치움" },
-          { "tag": "24.5", "label": "저장소", "sub": "쿠키, localStorage, IndexedDB, 캐시" }
-        ] },
-      { "type": "triage", "title": "부품별 고장과 확인",
-        "heads": ["잘못되면 보이는 것", "부품", "확인"],
+          {
+            "tag": "24.6",
+            "label": "네트워크",
+            "sub": "HTML, CSS, JS, 이미지를 받아 옴"
+          },
+          {
+            "tag": "24.2",
+            "label": "렌더링 파이프라인",
+            "sub": "DOM + CSSOM → 렌더 트리 → 레이아웃 → 페인트 → 합성"
+          },
+          {
+            "tag": "24.3",
+            "label": "메인 스레드: 하나뿐",
+            "sub": "작업 큐 → 이벤트 루프 → 콜 스택. JS와 렌더링이 나눠 씀",
+            "tone": "accent"
+          },
+          {
+            "tag": "24.4",
+            "label": "힙 메모리",
+            "sub": "안 쓰는 객체는 가비지 컬렉터가 치움"
+          },
+          {
+            "tag": "24.5",
+            "label": "저장소",
+            "sub": "쿠키, localStorage, IndexedDB, 캐시"
+          },
+          {
+            "tag": "24.7",
+            "label": "락과 대기",
+            "sub": "탭, 트랜잭션, 연결 사이의 차례. 자원은 한가한데 멈춤",
+            "tone": "warn"
+          }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "부품별 고장과 확인",
+        "heads": [
+          "잘못되면 보이는 것",
+          "부품",
+          "확인"
+        ],
         "rows": [
-          { "symptom": "처음 그리기가 늦음, 스크롤이 끊김", "cause": "렌더링 파이프라인 (24.2)", "check": "Performance 탭의 Layout, Paint" },
-          { "symptom": "클릭에 늦게 반응, 화면 멈춤", "cause": "메인 스레드와 이벤트 루프 (24.3)", "check": "50ms를 넘는 긴 작업", "tone": "bad" },
-          { "symptom": "오래 켜 두면 느려지고 탭이 죽음", "cause": "힙과 GC (24.4)", "check": "Memory 탭 힙 스냅샷 비교" },
-          { "symptom": "용량 초과, 옛 데이터가 남음", "cause": "저장소 (24.5)", "check": "Application 탭" },
-          { "symptom": "요청이 줄을 서서 늦음", "cause": "네트워크 (24.6)", "check": "Network 탭의 폭포 그림" }
-        ] },
-      { "type": "callout", "tone": "accent",
-        "text": "브라우저에는 **일하는 줄이 하나뿐**입니다. 그 줄을 오래 붙잡는 코드가 화면을 멈춥니다." }
+          {
+            "symptom": "처음 그리기가 늦음, 스크롤이 끊김",
+            "cause": "렌더링 파이프라인 (24.2)",
+            "check": "Performance 탭의 Layout, Paint"
+          },
+          {
+            "symptom": "클릭에 늦게 반응, 화면 멈춤",
+            "cause": "메인 스레드와 이벤트 루프 (24.3)",
+            "check": "50ms를 넘는 긴 작업",
+            "tone": "bad"
+          },
+          {
+            "symptom": "오래 켜 두면 느려지고 탭이 죽음",
+            "cause": "힙과 GC (24.4)",
+            "check": "Memory 탭 힙 스냅샷 비교"
+          },
+          {
+            "symptom": "용량 초과, 옛 데이터가 남음",
+            "cause": "저장소 (24.5)",
+            "check": "Application 탭"
+          },
+          {
+            "symptom": "요청이 줄을 서서 늦음",
+            "cause": "네트워크 (24.6)",
+            "check": "Network 탭의 폭포 그림, Timing의 Queueing"
+          },
+          {
+            "symptom": "CPU도 네트워크도 한가한데 기능이 멈춤",
+            "cause": "락과 대기 (24.7)",
+            "check": "`navigator.locks.query()`, IndexedDB `blocked`",
+            "tone": "warn"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "accent",
+        "text": "브라우저에는 **일하는 줄이 하나뿐**입니다. 그 줄을 오래 붙잡는 코드가 화면을 멈춥니다."
+      }
     ],
     "s24-1": [
-      { "type": "tree", "title": "여러 프로세스로 나뉜 브라우저",
-        "root": { "label": "브라우저", "sub": "2장의 프로세스 격리를 활용",
+      {
+        "type": "tree",
+        "title": "여러 프로세스로 나뉜 브라우저",
+        "root": {
+          "label": "브라우저",
+          "sub": "2장의 프로세스 격리를 활용",
           "children": [
-            { "label": "브라우저 프로세스", "sub": "주소창, 탭 관리, 네트워크 요청 조율" },
-            { "label": "렌더러 프로세스", "sub": "탭(사이트)마다 하나. 파싱, JS 실행, 그리기", "tone": "accent" },
-            { "label": "GPU 프로세스", "sub": "레이어 합성과 실제 그리기" },
-            { "label": "네트워크 서비스", "sub": "DNS 조회, 연결, HTTP 캐시" }
-          ] } },
-      { "type": "callout", "tone": "ok",
-        "text": "탭 하나가 죽어도 다른 탭이 사는 이유, 한 사이트가 다른 사이트 메모리를 못 읽는 이유가 이 **격리**입니다." }
+            {
+              "label": "브라우저 프로세스",
+              "sub": "주소창, 탭 관리, 네트워크 요청 조율"
+            },
+            {
+              "label": "렌더러 프로세스",
+              "sub": "사이트마다 하나. 다른 사이트의 iframe도 따로",
+              "tone": "accent",
+              "children": [
+                {
+                  "label": "메인 스레드",
+                  "sub": "파싱, 스타일, 레이아웃, JS 대부분",
+                  "tone": "accent"
+                },
+                {
+                  "label": "워커 스레드",
+                  "sub": "웹 워커, 서비스 워커"
+                },
+                {
+                  "label": "컴포지터 스레드",
+                  "sub": "타일과 합성 프레임. 메인을 안 기다림"
+                },
+                {
+                  "label": "래스터 스레드",
+                  "sub": "타일을 화소로, GPU 메모리에"
+                }
+              ]
+            },
+            {
+              "label": "GPU 프로세스",
+              "sub": "여러 프로세스의 그리기 요청을 한 화면에 그림"
+            },
+            {
+              "label": "네트워크 서비스",
+              "sub": "DNS 조회, 연결, HTTP 캐시"
+            }
+          ]
+        },
+        "caption": "프로세스 수가 한도에 닿으면 같은 사이트의 탭들이 한 프로세스를 함께 씁니다. 그때는 한 탭이 멈추면 같이 멈춥니다."
+      },
+      {
+        "type": "flow",
+        "title": "주소 입력에서 첫 화면까지",
+        "nodes": [
+          {
+            "label": "입력 판단",
+            "sub": "UI 스레드: 검색어인가 URL인가"
+          },
+          {
+            "label": "요청",
+            "sub": "네트워크 스레드: DNS, TLS, 리다이렉트"
+          },
+          {
+            "label": "응답 판별",
+            "sub": "HTML이면 렌더러로, 아니면 다운로드"
+          },
+          {
+            "label": "렌더러 찾기",
+            "sub": "요청과 나란히 미리 준비"
+          },
+          {
+            "label": "커밋",
+            "sub": "문서를 렌더러에 넘김. 주소창이 바뀜",
+            "tone": "accent"
+          },
+          {
+            "label": "load 완료",
+            "sub": "로딩 표시가 멈춤"
+          }
+        ],
+        "caption": "떠나는 페이지의 `beforeunload` 핸들러와 서비스 워커 시작 시간이 이 흐름을 늦춥니다."
+      },
+      {
+        "type": "callout",
+        "tone": "ok",
+        "text": "탭 하나가 죽어도 다른 탭이 사는 이유, 한 사이트가 다른 사이트 메모리를 못 읽는 이유가 이 **격리**입니다.",
+        "sub": "격리의 단위는 탭이 아니라 사이트입니다."
+      }
     ],
     "s24-2": [
-      { "type": "flow", "title": "코드가 화면이 되기까지",
+      {
+        "type": "flow",
+        "title": "코드가 화면이 되기까지",
         "nodes": [
-          { "label": "파싱", "sub": "HTML → DOM, CSS → CSSOM" },
-          { "label": "스타일 계산", "sub": "요소마다 최종 스타일" },
-          { "label": "레이아웃", "sub": "위치와 크기 (리플로우)" },
-          { "label": "페인트", "sub": "글자, 색, 그림자를 레이어별로" },
-          { "label": "합성", "sub": "GPU가 레이어를 겹침", "tone": "accent" },
-          { "label": "화면" }
-        ] },
-      { "type": "matrix", "title": "무엇을 바꾸면 어디부터 다시 하나",
-        "headers": ["바꾼 속성", "레이아웃", "페인트", "합성"],
-        "rows": [
-          ["`width`", "O", "O", "O"],
-          ["`color`", "X", "O", "O"],
-          ["`transform`, `opacity`", "X", "X", "O"]
+          {
+            "label": "파싱",
+            "sub": "HTML → DOM, CSS → CSSOM"
+          },
+          {
+            "label": "스타일 계산",
+            "sub": "요소마다 최종 스타일"
+          },
+          {
+            "label": "레이아웃",
+            "sub": "위치와 크기 (리플로우)"
+          },
+          {
+            "label": "페인트",
+            "sub": "글자, 색, 그림자를 레이어별로"
+          },
+          {
+            "label": "합성",
+            "sub": "GPU가 레이어를 겹침",
+            "tone": "accent"
+          },
+          {
+            "label": "화면"
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "무엇을 바꾸면 어디부터 다시 하나",
+        "headers": [
+          "바꾼 속성",
+          "레이아웃",
+          "페인트",
+          "합성"
         ],
-        "caption": "애니메이션에 `transform`을 쓰라는 이유입니다." },
-      { "type": "cards", "title": "막는 것 두 가지",
+        "rows": [
+          [
+            "`width`",
+            "O",
+            "O",
+            "O"
+          ],
+          [
+            "`color`",
+            "X",
+            "O",
+            "O"
+          ],
+          [
+            "`transform`, `opacity`",
+            "X",
+            "X",
+            "O"
+          ]
+        ],
+        "caption": "애니메이션에 `transform`을 쓰라는 이유입니다."
+      },
+      {
+        "type": "cards",
+        "title": "막는 것과 비싼 것",
         "items": [
-          { "title": "CSS는 렌더링을 막음", "body": "CSSOM이 완성되기 전엔 그리지 않음. 첫 화면 CSS는 작고 빠르게", "tone": "warn" },
-          { "title": "일반 `<script>`는 파싱을 막음", "body": "받고 실행할 때까지 HTML 파싱 멈춤. `defer`나 `async`로 풂", "tone": "warn" }
-        ] }
+          {
+            "title": "CSS는 렌더링을 막음",
+            "body": "CSSOM이 완성되기 전엔 그리지 않음. 첫 화면 CSS는 작고 빠르게",
+            "tone": "warn"
+          },
+          {
+            "title": "일반 `<script>`는 파싱을 막음",
+            "body": "받고 실행할 때까지 HTML 파싱 멈춤. `defer`나 `async`로 풂",
+            "tone": "warn"
+          },
+          {
+            "title": "강제 동기 레이아웃",
+            "body": "스타일을 바꾼 직후 `offsetHeight` 등을 읽으면 그 자리에서 레이아웃. 반복하면 레이아웃 스래싱",
+            "tone": "bad"
+          },
+          {
+            "title": "레이어 남용",
+            "body": "`will-change`를 아무 데나 붙이면 GPU 메모리를 쓰고 오히려 느려짐",
+            "tone": "warn"
+          }
+        ],
+        "caption": "레이아웃은 거의 항상 문서 전체가 범위라 DOM이 클수록 비쌉니다. Performance 패널의 Forced Reflow 인사이트가 원인 함수를 짚어 줍니다."
+      }
     ],
     "s24-3": [
-      { "type": "cycle", "title": "이벤트 루프 한 바퀴",
+      {
+        "type": "cycle",
+        "title": "이벤트 루프 한 바퀴",
         "center": "메인 스레드 하나",
         "items": [
-          { "label": "태스크 하나", "sub": "클릭, 타이머, 네트워크 콜백" },
-          { "label": "마이크로태스크", "sub": "Promise.then 등을 전부 비움" },
-          { "label": "렌더링 기회", "sub": "필요하면 스타일 → 레이아웃 → 페인트" }
-        ] },
-      { "type": "scale", "linear": true, "title": "시간 감각",
-        "items": [
-          { "label": "렌더링 간격", "value": 16.7, "display": "16.7ms (초당 60회)", "tone": "ok" },
-          { "label": "롱 태스크 기준", "value": 50, "display": "50ms 초과", "tone": "warn" },
-          { "label": "예: JS 한 번 실행", "value": 200, "display": "200ms 동안 클릭도 화면도 멈춤", "tone": "bad" }
-        ] },
-      { "type": "compare", "title": "브라우저에 차례를 돌려주는가",
+          {
+            "label": "태스크 하나",
+            "sub": "클릭, 타이머, 네트워크 콜백"
+          },
+          {
+            "label": "마이크로태스크",
+            "sub": "Promise.then 등을 전부 비움"
+          },
+          {
+            "label": "렌더링 기회",
+            "sub": "`requestAnimationFrame` 콜백 → 스타일 → 레이아웃 → 페인트"
+          }
+        ],
+        "caption": "렌더링 간격은 60Hz 화면에서 16.7ms, 50ms를 넘는 작업이 롱 태스크입니다. JS가 200ms 돌면 그동안 클릭도 화면도 멈춥니다."
+      },
+      {
+        "type": "matrix",
+        "title": "타이머는 약속이 아니다",
+        "headers": [
+          "경우",
+          "실제 동작"
+        ],
+        "rows": [
+          [
+            "메인 스레드가 바쁨",
+            "실행 중인 코드가 끝날 때까지 밀림"
+          ],
+          [
+            "`setTimeout` 중첩",
+            "다섯 번째부터 최소 4ms"
+          ],
+          [
+            "백그라운드 탭",
+            "1초에 한 번만 확인"
+          ],
+          [
+            "오래 가려진 탭(크롬)",
+            "조건이 맞으면 1분에 한 번"
+          ],
+          [
+            "얼거나 버려진 탭",
+            "타이머가 아예 돌지 않음, 또는 새로 로드"
+          ]
+        ],
+        "caption": "경과 시간은 시각으로 계산하고, `visibilitychange`에서 저장하고 다시 맞춥니다."
+      },
+      {
+        "type": "compare",
+        "title": "브라우저에 차례를 돌려주는가, 언제 실행되는가",
         "cols": [
-          { "title": "양보가 안 됨", "tone": "bad", "points": ["`Promise.then`", "이미 끝난 Promise에 `await`"], "foot": "마이크로태스크는 큐가 빌 때까지 연달아 실행" },
-          { "title": "양보가 됨", "tone": "ok", "points": ["`setTimeout`", "`scheduler.yield()`", "웹 워커로 보내기(별도 스레드)"], "foot": "새 태스크로 넘겨야 렌더링과 클릭이 끼어듦" }
-        ] }
+          {
+            "title": "양보가 안 됨",
+            "tone": "bad",
+            "points": [
+              "`Promise.then`",
+              "이미 끝난 Promise에 `await`"
+            ],
+            "foot": "마이크로태스크는 큐가 빌 때까지 연달아 실행"
+          },
+          {
+            "title": "양보가 됨",
+            "tone": "ok",
+            "points": [
+              "`setTimeout`",
+              "`scheduler.yield()`",
+              "웹 워커로 보내기(데이터는 복사됨)"
+            ],
+            "foot": "새 태스크로 넘겨야 렌더링과 클릭이 끼어듦"
+          },
+          {
+            "title": "때를 골라 실행",
+            "points": [
+              "`requestAnimationFrame`: 다음 화면 갱신 직전, 주사율만큼",
+              "`requestIdleCallback`: 한가할 때, 최대 50ms"
+            ],
+            "foot": "rAF는 가려진 탭에서 멈춤. 한가할 때 콜백에서는 DOM을 바꾸지 않음"
+          }
+        ]
+      }
     ],
     "s24-4": [
-      { "type": "cards", "title": "GC가 있어도 생기는 누수",
+      {
+        "type": "cards",
+        "title": "GC가 있어도 생기는 누수",
         "items": [
-          { "title": "해제 안 한 리스너, 타이머, 구독", "tone": "bad" },
-          { "title": "제거했지만 변수가 붙잡은 DOM 노드", "tone": "bad" },
-          { "title": "끝없이 커지는 전역 캐시", "tone": "bad" }
-        ] },
-      { "type": "flow", "title": "오래 켜 두는 SPA의 결말",
+          {
+            "title": "해제 안 한 리스너, 타이머, 구독",
+            "tone": "bad"
+          },
+          {
+            "title": "제거했지만 변수가 붙잡은 DOM 노드",
+            "tone": "bad"
+          },
+          {
+            "title": "끝없이 커지는 전역 캐시",
+            "tone": "bad"
+          }
+        ],
+        "caption": "GC는 루트에서 따라갈 수 없는 객체만 치웁니다. 리스너, 타이머, 전역 변수에서 한 줄이라도 이어져 있으면 남습니다."
+      },
+      {
+        "type": "flow",
+        "title": "오래 켜 두는 SPA의 결말",
         "nodes": [
-          { "label": "누수", "sub": "대시보드, 메신저" },
-          { "label": "탭 메모리 수 GB", "tone": "warn" },
-          { "label": "탭이 죽음", "tone": "bad" }
-        ] }
+          {
+            "label": "누수",
+            "sub": "대시보드, 메신저"
+          },
+          {
+            "label": "탭 메모리 수 GB",
+            "tone": "warn"
+          },
+          {
+            "label": "탭이 죽음",
+            "tone": "bad"
+          }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "메모리 문제의 세 가지 모양",
+        "heads": [
+          "보이는 것",
+          "뜻",
+          "먼저 볼 것"
+        ],
+        "rows": [
+          {
+            "symptom": "쓸수록 계속 느려짐",
+            "cause": "누수",
+            "check": "동작 반복 전후 힙 스냅샷 비교",
+            "tone": "bad"
+          },
+          {
+            "symptom": "처음부터 줄곧 느림",
+            "cause": "비대: 필요보다 많이 씀",
+            "check": "작업 관리자(Shift+Esc)의 메모리"
+          },
+          {
+            "symptom": "주기적으로 멈칫함",
+            "cause": "잦은 GC가 메인 스레드를 멈춤",
+            "check": "Performance 기록의 JS 힙 톱니",
+            "tone": "warn"
+          }
+        ]
+      }
     ],
     "s24-5": [
-      { "type": "matrix", "title": "브라우저 저장소",
-        "headers": ["저장소", "용량", "특징", "용도"],
+      {
+        "type": "matrix",
+        "title": "브라우저 저장소",
+        "headers": [
+          "저장소",
+          "용량",
+          "특징",
+          "용도"
+        ],
         "rows": [
-          ["쿠키", "약 4KB", "요청마다 서버로 자동 전송", "세션 ID (9장)"],
-          ["localStorage", "수 MB", "동기 API, 영구 보관", "간단한 설정값"],
-          ["sessionStorage", "수 MB", "탭이 닫히면 삭제", "탭 단위 임시 상태"],
-          ["IndexedDB", "큼", "비동기, 구조화된 데이터", "오프라인 데이터"],
-          ["Cache Storage", "큼", "서비스 워커가 요청/응답 저장", "오프라인, PWA"]
-        ] }
+          [
+            "쿠키",
+            "약 4KB",
+            "요청마다 서버로 자동 전송",
+            "세션 ID (9장)"
+          ],
+          [
+            "localStorage",
+            "출처당 5MiB",
+            "동기 API(메인 스레드를 세움), 문자열만",
+            "간단한 설정값"
+          ],
+          [
+            "sessionStorage",
+            "출처당 5MiB",
+            "동기 API, 탭이 닫히면 삭제",
+            "탭 단위 임시 상태"
+          ],
+          [
+            "IndexedDB",
+            "큼",
+            "비동기, 구조화된 데이터",
+            "오프라인 데이터"
+          ],
+          [
+            "Cache Storage",
+            "큼",
+            "서비스 워커가 요청/응답 저장",
+            "오프라인, PWA"
+          ]
+        ]
+      },
+      {
+        "type": "flow",
+        "title": "가득 차면, 공간이 모자라면",
+        "nodes": [
+          {
+            "label": "한도 초과",
+            "sub": "쓰기가 `QuotaExceededError`로 실패",
+            "tone": "warn"
+          },
+          {
+            "label": "기기 공간 부족",
+            "sub": "가장 오래 안 쓴 출처부터"
+          },
+          {
+            "label": "출처 데이터 통째 삭제",
+            "sub": "일부만 지우지 않음",
+            "tone": "bad"
+          }
+        ],
+        "caption": "`navigator.storage.estimate()`로 사용량을, `navigator.storage.persist()`로 축출 제외를 요청합니다. 사파리는 7일간 상호작용이 없으면 스크립트로 쓴 데이터를 지웁니다."
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "text": "브라우저 저장소에만 있는 데이터는 **언제든 사라질 수 있습니다**.",
+        "sub": "쓰기는 실패를 처리하고, 잃으면 안 되는 것은 서버에 둡니다."
+      }
     ],
     "s24-6": [
-      { "type": "flow", "title": "주소 입력 뒤 차례로",
-        "nodes": [
-          { "label": "DNS", "sub": "6장" },
-          { "label": "TCP + TLS", "sub": "5, 7장" },
-          { "label": "HTTP 요청" }
-        ] },
-      { "type": "compare", "title": "동시에 몇 개를 받나",
-        "cols": [
-          { "title": "HTTP/1.1", "points": ["도메인당 동시 연결 약 6개", "넘으면 줄을 섬"], "tone": "warn" },
-          { "title": "HTTP/2, HTTP/3", "points": ["연결 하나에서 여러 요청 동시 처리"], "tone": "ok" }
+      {
+        "type": "triage",
+        "title": "요청이 어디서 기다리는가: Timing 구간",
+        "heads": [
+          "구간",
+          "뜻",
+          "길면 의심할 것"
         ],
-        "caption": "프리로드 스캐너가 HTML을 미리 훑어 자원을 일찍 받습니다. JS로 뒤늦게 넣은 자원은 이 혜택을 못 받습니다." },
-      { "type": "cards", "title": "리소스 힌트",
+        "rows": [
+          {
+            "symptom": "Queueing, Stalled",
+            "cause": "브라우저 안에서 차례 대기",
+            "check": "우선순위 높은 요청, 출처당 연결 6개(HTTP/1.x)",
+            "tone": "warn"
+          },
+          {
+            "symptom": "DNS Lookup, Initial connection",
+            "cause": "주소 찾기, TCP + TLS",
+            "check": "새 출처가 많음 (6, 7장)"
+          },
+          {
+            "symptom": "ServiceWorker Preparation",
+            "cause": "서비스 워커 시작",
+            "check": "워커 시작 비용"
+          },
+          {
+            "symptom": "Waiting (TTFB)",
+            "cause": "첫 바이트 대기",
+            "check": "왕복 지연 + 서버 처리 시간"
+          },
+          {
+            "symptom": "Content Download",
+            "cause": "본문 수신",
+            "check": "느린 네트워크, 바쁜 브라우저"
+          }
+        ],
+        "caption": "Queueing과 Stalled가 긴 것은 서버가 느린 것이 아닙니다."
+      },
+      {
+        "type": "compare",
+        "title": "동시에 몇 개를 받나",
+        "cols": [
+          {
+            "title": "HTTP/1.1",
+            "points": [
+              "도메인당 동시 연결 약 6개",
+              "넘으면 줄을 섬"
+            ],
+            "tone": "warn"
+          },
+          {
+            "title": "HTTP/2, HTTP/3",
+            "points": [
+              "연결 하나에서 여러 요청 동시 처리"
+            ],
+            "tone": "ok"
+          }
+        ],
+        "caption": "프리로드 스캐너는 HTML만 훑습니다. JS로 넣은 스크립트, `data-src` 이미지, CSS 배경 이미지는 일찍 찾지 못합니다. 이미지는 낮은 우선순위로 시작해 뷰포트 안이면 올라갑니다."
+      },
+      {
+        "type": "cards",
+        "title": "힌트, 그리고 캐시가 만드는 함정",
         "items": [
-          { "title": "`preconnect`", "body": "연결을 미리 맺기" },
-          { "title": "`preload`", "body": "지금 페이지에 꼭 필요한 자원 먼저" },
-          { "title": "`prefetch`", "body": "다음 페이지용 자원을 한가할 때" }
-        ] }
+          {
+            "title": "`preconnect`",
+            "body": "연결을 미리 맺기"
+          },
+          {
+            "title": "`preload`",
+            "body": "지금 페이지에 꼭 필요한 자원 먼저"
+          },
+          {
+            "title": "`prefetch`",
+            "body": "다음 페이지용 자원을 한가할 때"
+          },
+          {
+            "title": "bfcache",
+            "body": "페이지 전체를 메모리에 보관. 복원되면 옛 상태가 되살아남 → `pageshow`의 `persisted`로 갱신",
+            "tone": "warn"
+          },
+          {
+            "title": "서비스 워커의 대기",
+            "body": "새 워커는 옛 워커가 제어하는 탭이 다 닫힐 때까지 대기. 새로 고침으로는 안 바뀜",
+            "tone": "warn"
+          }
+        ]
+      }
     ],
     "practice": [
-      { "type": "triage", "title": "버벅임의 종류별 원인과 확인",
-        "heads": ["상황", "원인", "확인·처방"],
+      {
+        "type": "triage",
+        "title": "버벅임의 종류별 원인과 확인",
+        "heads": [
+          "상황",
+          "원인",
+          "확인·처방"
+        ],
         "rows": [
-          { "symptom": "버튼 반응이 반 초 늦음", "cause": "메인 스레드를 긴 작업이 붙잡음", "check": "Performance 탭, CPU 4배 느리게", "tone": "bad" },
-          { "symptom": "긴 작업이 클릭을 막음", "cause": "5,000개를 한 번에 처리", "check": "40ms마다 양보, 순수 계산은 웹 워커" },
-          { "symptom": "스크롤할 때 끊김", "cause": "읽기와 쓰기를 번갈아 → 레이아웃 반복", "check": "모두 읽고 모두 쓰기, `IntersectionObserver`" },
-          { "symptom": "오래 켜 두면 느려지다 죽음", "cause": "정리 안 한 구독(메모리 누수)", "check": "힙 스냅샷 비교, `Detached` 노드" },
-          { "symptom": "뒤로 가기가 느림", "cause": "bfcache 제외(`unload`, `no-store`)", "check": "`pagehide` 사용, Application 탭" }
-        ] },
-      { "type": "flow", "title": "긴 작업을 기록으로 찾기",
+          {
+            "symptom": "버튼 반응이 반 초 늦음",
+            "cause": "메인 스레드를 긴 작업이 붙잡음",
+            "check": "Performance 탭, CPU 4배 느리게",
+            "tone": "bad"
+          },
+          {
+            "symptom": "긴 작업이 클릭을 막음",
+            "cause": "5,000개를 한 번에 처리",
+            "check": "40ms마다 양보, 순수 계산은 웹 워커"
+          },
+          {
+            "symptom": "스크롤할 때 끊김",
+            "cause": "읽기와 쓰기를 번갈아 → 레이아웃 반복",
+            "check": "모두 읽고 모두 쓰기, `IntersectionObserver`"
+          },
+          {
+            "symptom": "오래 켜 두면 느려지다 죽음",
+            "cause": "정리 안 한 구독(메모리 누수)",
+            "check": "힙 스냅샷 비교, `Detached` 노드"
+          },
+          {
+            "symptom": "뒤로 가기가 느림",
+            "cause": "bfcache 제외(`unload`, `no-store`)",
+            "check": "`pagehide` 사용, Application 탭"
+          },
+          {
+            "symptom": "배포 뒤 일부만 로딩에서 멈춤",
+            "cause": "IndexedDB 버전 올리기가 옛 탭에 막힘, 또는 락 대기",
+            "check": "`navigator.locks.query()`, `blocked`/`versionchange` 핸들러",
+            "tone": "bad"
+          },
+          {
+            "symptom": "가려 뒀다 돌아오면 세션이 끊김",
+            "cause": "백그라운드 탭의 타이머가 늦어지거나 멈춤",
+            "check": "`visibilitychange`에서 저장하고 다시 맞춤"
+          }
+        ]
+      },
+      {
+        "type": "flow",
+        "title": "긴 작업을 기록으로 찾기",
         "nodes": [
-          { "label": "CPU 4배 느리게", "sub": "사용자의 보급형 폰에 맞춤" },
-          { "label": "기록 → 클릭 → 멈춤" },
-          { "label": "Main 줄 빨간 표시", "sub": "50ms 이상 작업, 가장 넓은 막대가 범인", "tone": "accent" },
-          { "label": "색으로 판단", "sub": "보라(스타일·레이아웃)면 DOM 과다, 노랑(스크립트)면 무거운 계산" }
-        ] },
-      { "type": "matrix", "title": "스크립트 태그 고르기",
-        "headers": ["방식", "HTML 해석", "실행 시점", "용도"],
+          {
+            "label": "CPU 4배 느리게",
+            "sub": "사용자의 보급형 폰에 맞춤"
+          },
+          {
+            "label": "기록 → 클릭 → 멈춤"
+          },
+          {
+            "label": "Main 줄 빨간 표시",
+            "sub": "50ms 이상 작업, 가장 넓은 막대가 범인",
+            "tone": "accent"
+          },
+          {
+            "label": "색으로 판단",
+            "sub": "보라(스타일·레이아웃)면 DOM 과다, 노랑(스크립트)면 무거운 계산"
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "스크립트 태그 고르기",
+        "headers": [
+          "방식",
+          "HTML 해석",
+          "실행 시점",
+          "용도"
+        ],
         "rows": [
-          ["속성 없음", "멈춤", "즉시", "거의 쓰지 않음"],
-          ["`defer`, `type=\"module\"`", "계속", "해석이 끝난 뒤 순서대로", "앱 코드"],
-          ["`async`", "계속", "받는 즉시, 순서 보장 없음", "독립적인 서드파티"]
-        ] }
+          [
+            "속성 없음",
+            "멈춤",
+            "즉시",
+            "거의 쓰지 않음"
+          ],
+          [
+            "`defer`, `type=\"module\"`",
+            "계속",
+            "해석이 끝난 뒤 순서대로",
+            "앱 코드"
+          ],
+          [
+            "`async`",
+            "계속",
+            "받는 즉시, 순서 보장 없음",
+            "독립적인 서드파티"
+          ]
+        ]
+      }
+    ],
+    "s24-7": [
+      {
+        "type": "triage",
+        "title": "자원은 한가한데 멈춘다: 줄이 생기는 곳",
+        "heads": [
+          "보이는 증상",
+          "차례를 쥔 것",
+          "확인"
+        ],
+        "rows": [
+          {
+            "symptom": "눌러도 반응이 늦음",
+            "cause": "긴 작업, 동기 API, 강제 레이아웃이 메인 스레드를 잡음",
+            "check": "Performance 탭의 긴 작업"
+          },
+          {
+            "symptom": "서버는 빠른데 요청이 늦게 출발",
+            "cause": "출처당 연결 6개, 높은 우선순위 요청",
+            "check": "Timing의 Queueing, Stalled"
+          },
+          {
+            "symptom": "쓰기가 앞의 것이 끝나야 진행",
+            "cause": "같은 저장소의 `readwrite` 트랜잭션",
+            "check": "트랜잭션 범위와 길이"
+          },
+          {
+            "symptom": "배포 뒤 일부만 로딩에서 멈춤",
+            "cause": "다른 탭이 열어 둔 옛 버전 DB 연결",
+            "check": "`blocked` 이벤트",
+            "tone": "bad"
+          },
+          {
+            "symptom": "오류 없이 그 기능만 안 됨",
+            "cause": "Web Locks 락을 쥔 다른 탭, 또는 교착",
+            "check": "`navigator.locks.query()`",
+            "tone": "bad"
+          },
+          {
+            "symptom": "배포해도 옛 화면",
+            "cause": "옛 서비스 워커가 제어하는 탭",
+            "check": "새 워커가 대기 상태인지"
+          }
+        ]
+      },
+      {
+        "type": "seq",
+        "title": "IndexedDB 버전 올리기가 다른 탭에 막힌다",
+        "actors": [
+          "옛 탭",
+          "IndexedDB",
+          "새 탭"
+        ],
+        "steps": [
+          {
+            "note": "어제부터 DB를 열어 둠",
+            "at": "옛 탭"
+          },
+          {
+            "from": "새 탭",
+            "to": "IndexedDB",
+            "label": "open('app', 5)"
+          },
+          {
+            "from": "IndexedDB",
+            "to": "옛 탭",
+            "label": "versionchange"
+          },
+          {
+            "from": "IndexedDB",
+            "to": "새 탭",
+            "label": "blocked",
+            "tone": "bad"
+          },
+          {
+            "note": "옛 탭이 닫을 때까지 대기",
+            "at": "새 탭",
+            "tone": "warn"
+          },
+          {
+            "from": "옛 탭",
+            "to": "IndexedDB",
+            "label": "db.close()",
+            "tone": "ok"
+          },
+          {
+            "from": "IndexedDB",
+            "to": "새 탭",
+            "label": "upgradeneeded → success",
+            "tone": "ok"
+          }
+        ],
+        "caption": "`versionchange`에서 연결을 닫지 않으면 사용자가 옛 탭을 닫을 때까지 새 탭은 멈춰 있습니다."
+      },
+      {
+        "type": "compare",
+        "title": "Web Locks: 탭끼리 차례를 정하고, 교착을 피한다",
+        "cols": [
+          {
+            "title": "쓰는 법",
+            "tone": "ok",
+            "points": [
+              "`navigator.locks.request(이름, 콜백)`",
+              "콜백의 Promise가 끝나면 자동 해제",
+              "`exclusive`는 하나, `shared`는 여럿",
+              "`ifAvailable`: 안 기다리고 건너뜀",
+              "`signal`: 기한을 둠"
+            ],
+            "foot": "같은 출처의 탭과 워커가 대상. HTTPS 필요"
+          },
+          {
+            "title": "교착",
+            "tone": "bad",
+            "points": [
+              "탭 1: A를 쥐고 B를 요청",
+              "탭 2: B를 쥐고 A를 요청",
+              "둘 다 끝없이 대기"
+            ],
+            "foot": "브라우저는 멀쩡하고 그 기능만 멈춤"
+          },
+          {
+            "title": "피하는 법",
+            "points": [
+              "락을 중첩해 잡지 않기",
+              "항상 같은 순서로 잡기",
+              "요청에 기한 두기"
+            ],
+            "foot": "`navigator.locks.query()`의 `held`, `pending`으로 확인"
+          }
+        ]
+      }
     ]
   }
 }

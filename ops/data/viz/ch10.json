@@ -29,9 +29,15 @@
             "sub": "자주 읽는 페이지는 메모리에"
           },
           {
-            "tag": "10.2",
+            "tag": "10.9",
             "label": "로그 WAL",
-            "sub": "먼저 적고 나서 반영: 죽어도 복구"
+            "sub": "먼저 적고 나서 반영: 죽어도 복구. 체크포인트와 청소가 뒤따름"
+          },
+          {
+            "tag": "10.8",
+            "label": "락: 같은 행·테이블을 고치려는 줄",
+            "sub": "자원은 한가한데 쿼리가 서 있으면 여기",
+            "tone": "warn"
           },
           {
             "tag": "10.6",
@@ -86,6 +92,22 @@
             "symptom": "**백업** · 복구해 보니 안 됨",
             "cause": "되돌릴 수 있는 마지막 수단",
             "check": "복구 연습 기록"
+          },
+          {
+            "symptom": "**락 대기** · CPU와 디스크는 한가한데 쿼리가 안 끝남, 연결 풀 고갈",
+            "cause": "같은 행이나 테이블을 고치려는 트랜잭션을 줄 세움",
+            "check": "`wait_event_type`, `pg_blocking_pids`",
+            "tone": "bad"
+          },
+          {
+            "symptom": "**WAL과 체크포인트** · 쓰기 지연이 몇 분 간격으로 튐, WAL이 디스크를 채움",
+            "cause": "커밋을 디스크에 남기고 죽은 뒤 되살림",
+            "check": "체크포인트 로그, `pg_wal` 크기"
+          },
+          {
+            "symptom": "**청소(vacuum)** · 테이블이 계속 커지고 서서히 느려짐",
+            "cause": "쓰이지 않는 옛 행 버전을 치움",
+            "check": "`n_dead_tup`, 가장 오래 열린 트랜잭션"
           }
         ]
       },
@@ -93,7 +115,7 @@
         "type": "callout",
         "tone": "accent",
         "text": "느린 쿼리는 대개 **읽지 않아도 될 행**을 읽고 있습니다.",
-        "sub": "EXPLAIN으로 몇 행을 읽고 몇 행을 돌려주는지 봅니다."
+        "sub": "EXPLAIN으로 읽은 행과 돌려준 행을 봅니다. CPU와 디스크가 한가한데 안 끝나면 일하는 중이 아니라 **기다리는 중**: 누가 막는지(10.8)부터."
       }
     ],
     "s10-1": [
@@ -156,12 +178,14 @@
       },
       {
         "type": "matrix",
-        "title": "격리 수준: 위로 갈수록 빠르고, 아래로 갈수록 안전",
+        "title": "격리 수준과 이상 현상: 표준의 셋과 표에 없는 둘",
         "headers": [
           "격리 수준",
           "Dirty Read",
           "Non-repeatable",
           "Phantom",
+          "갱신 손실",
+          "쓰기 치우침",
           "비고"
         ],
         "rows": [
@@ -170,11 +194,15 @@
             "X",
             "X",
             "X",
-            "커밋 안 된 값도 읽음"
+            "X",
+            "X",
+            "PostgreSQL에서는 READ COMMITTED로 동작"
           ],
           [
             "READ COMMITTED",
             "O",
+            "X",
+            "X",
             "X",
             "X",
             "PostgreSQL 기본"
@@ -184,17 +212,21 @@
             "O",
             "O",
             "△",
-            "MySQL InnoDB 기본 (대부분 막아 줌)"
+            "△",
+            "X",
+            "InnoDB 기본. PostgreSQL은 스냅샷 격리"
           ],
           [
             "SERIALIZABLE",
             "O",
             "O",
             "O",
-            "가장 느림"
+            "O",
+            "O",
+            "어긋나면 오류로 실패 → 트랜잭션 전체 재시도"
           ]
         ],
-        "caption": "● 막음, ✕ 남음, ▲ 대부분 막음(InnoDB)."
+        "caption": "● 막음, ✕ 남음, ▲ DB에 따라 다름. PostgreSQL의 REPEATABLE READ는 팬텀이 없고 갱신 손실을 오류로 막습니다. InnoDB는 넥스트 키 락으로 팬텀을 막습니다."
       },
       {
         "type": "compare",
@@ -205,7 +237,8 @@
             "sub": "충돌이 잦을 때",
             "points": [
               "`SELECT ... FOR UPDATE`로 먼저 잠금",
-              "그다음 수정"
+              "그다음 수정",
+              "락은 커밋할 때 풀림"
             ]
           },
           {
@@ -221,8 +254,10 @@
             "sub": "현대 RDBMS 대부분",
             "points": [
               "데이터의 여러 버전을 유지",
-              "읽기와 쓰기가 서로 막지 않음"
+              "읽기와 쓰기가 서로 막지 않음",
+              "**쓰기끼리는 여전히 기다림** (10.8)"
             ],
+            "foot": "값: 옛 버전을 치워야 함. 오래 열린 트랜잭션이 청소를 막음 (10.9)",
             "tone": "accent"
           }
         ]
@@ -256,11 +291,11 @@
       },
       {
         "type": "triage",
-        "title": "인덱스를 못 타는 흔한 실수",
+        "title": "인덱스가 있는데도 전체를 읽는 이유",
         "heads": [
-          "이렇게 쓰면",
+          "이렇게 되면",
           "원인",
-          "결과"
+          "결과 · 대책"
         ],
         "rows": [
           {
@@ -286,6 +321,22 @@
             "cause": "복합 인덱스는 왼쪽 컬럼부터 순서대로만 쓸 수 있음",
             "check": "인덱스를 못 탐",
             "tone": "bad"
+          },
+          {
+            "symptom": "조건에 맞는 행이 테이블의 몇 퍼센트를 넘음",
+            "cause": "흔한 값은 전체 읽기가 더 쌈 (선택도)",
+            "check": "정상. 드문 값만 담는 **부분 인덱스**"
+          },
+          {
+            "symptom": "어제까지 빠르던 쿼리가 코드 변경 없이 느려짐",
+            "cause": "통계가 낡았거나 연관된 열 → 행 수 추정이 틀림",
+            "check": "추정 `rows`와 실제 `rows` 비교 → `ANALYZE`, `CREATE STATISTICS`",
+            "tone": "warn"
+          },
+          {
+            "symptom": "커버링 인덱스인데 테이블을 읽음",
+            "cause": "최근 수정이 많아 가시성 표시가 꺼진 페이지",
+            "check": "vacuum이 제때 도는지 확인"
           }
         ]
       },
@@ -298,12 +349,20 @@
             "what": "계획만 보여 줌. MySQL은 type, key, rows / PostgreSQL은 Seq Scan·Index Scan과 rows"
           },
           {
-            "cmd": "EXPLAIN ANALYZE SELECT ...",
-            "what": "쿼리를 실제로 실행함 (UPDATE/DELETE에 붙일 때 주의)"
+            "cmd": "EXPLAIN (ANALYZE, BUFFERS) SELECT ...",
+            "what": "실제로 실행함. 추정 rows와 실제 rows, loops, Rows Removed by Filter, 건드린 블록 수"
           },
           {
-            "cmd": "느린 쿼리 로그",
-            "what": "가장 자주 실행되면서 느린 쿼리부터 고치는 것이 정석"
+            "cmd": "BEGIN; EXPLAIN ANALYZE UPDATE ...; ROLLBACK;",
+            "what": "데이터를 바꾸는 문장은 감싸서 실행"
+          },
+          {
+            "cmd": "ANALYZE 테이블;",
+            "what": "통계를 다시 모음. 플래너는 통계로 행 수를 추정해 계획을 고름"
+          },
+          {
+            "cmd": "SELECT query, calls, total_exec_time FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 5;",
+            "what": "한 번의 시간이 아니라 누적 시간이 큰 쿼리부터 고침"
           }
         ]
       }
@@ -406,6 +465,32 @@
             "tone": "accent"
           }
         ]
+      },
+      {
+        "type": "compare",
+        "title": "저장 구조가 다르면 고장 모습도 다르다",
+        "cols": [
+          {
+            "title": "B-tree",
+            "sub": "관계형 DB 대부분",
+            "points": [
+              "디스크의 페이지를 제자리에서 고침",
+              "읽기가 일정함"
+            ]
+          },
+          {
+            "title": "LSM 트리",
+            "sub": "쓰기가 많은 저장소",
+            "points": [
+              "메모리(MemTable)에 반영 → 정렬된 파일(SSTable)로 이어 씀",
+              "쓰기가 빠름",
+              "읽기는 여러 파일을 새것부터 뒤짐",
+              "**컴팩션**으로 파일을 합침"
+            ],
+            "foot": "쓰기 양은 그대로인데 디스크 쓰기가 주기적으로 치솟으면 컴팩션. 밀리면 읽기가 느려짐",
+            "tone": "warn"
+          }
+        ]
       }
     ],
     "s10-6": [
@@ -445,6 +530,84 @@
             "tone": "warn"
           }
         ]
+      },
+      {
+        "type": "compare",
+        "title": "커밋은 무엇을 기다리나: 복제의 세 단계",
+        "cols": [
+          {
+            "title": "비동기 (기본)",
+            "points": [
+              "주 서버만 기록하면 커밋",
+              "빠름",
+              "승격하면 안 넘어간 커밋은 사라짐",
+              "잃는 양 = 그 순간의 복제 지연"
+            ],
+            "tone": "warn"
+          },
+          {
+            "title": "동기: 기록까지",
+            "sub": "`synchronous_commit = on`",
+            "points": [
+              "대기 서버가 디스크에 기록해야 커밋",
+              "대기 서버가 죽으면 **커밋이 멈춤**"
+            ]
+          },
+          {
+            "title": "동기: 재생까지",
+            "sub": "`remote_apply`",
+            "points": [
+              "대기 서버 조회에 보일 때까지 기다림",
+              "쓴 직후 복제본에서 읽어도 보임",
+              "가장 느림"
+            ]
+          }
+        ],
+        "caption": "MySQL의 반동기 복제는 복제본 하나가 받아 기록할 때까지 기다리고, 제한 시간이 지나면 비동기로 되돌아갑니다."
+      },
+      {
+        "type": "triage",
+        "title": "연결·파티션·복제본에서 생기는 일",
+        "heads": [
+          "보이는 것",
+          "원인",
+          "확인 · 조치"
+        ],
+        "rows": [
+          {
+            "symptom": "앱 서버를 늘렸더니 연결 거절",
+            "cause": "서버 수 × 풀 크기가 `max_connections`(기본 대개 100)를 넘음",
+            "check": "풀러의 트랜잭션 풀링. 단 `SET`, `LISTEN`, 세션 수준 advisory lock은 못 씀",
+            "tone": "bad"
+          },
+          {
+            "symptom": "오래된 데이터 대량 `DELETE`가 느리고 테이블이 부풂",
+            "cause": "죽은 행이 한꺼번에 생김",
+            "check": "날짜로 파티션을 나눠 조각째 지움"
+          },
+          {
+            "symptom": "복제본의 긴 쿼리가 취소됨",
+            "cause": "주 서버의 vacuum·DDL 락이 재생되며 충돌",
+            "check": "`pg_stat_database_conflicts`. `hot_standby_feedback`은 주 서버를 부풀림"
+          },
+          {
+            "symptom": "주 서버 디스크가 WAL로 참",
+            "cause": "죽은 복제본의 슬롯이 WAL을 붙잡음",
+            "check": "`max_slot_wal_keep_size`, 안 쓰는 슬롯 삭제",
+            "tone": "bad"
+          },
+          {
+            "symptom": "승격 뒤 옛 주 서버가 되살아남",
+            "cause": "두 서버가 각자 쓰기를 받음 (스플릿 브레인)",
+            "check": "승격 전에 옛 주 서버를 확실히 끊음. 전환 연습",
+            "tone": "bad"
+          },
+          {
+            "symptom": "`Seconds_Behind_Source`가 0인데 옛 데이터",
+            "cause": "연결이 끊긴 것을 아직 모름",
+            "check": "`Replica_IO_Running`, `Replica_SQL_Running`이 Yes인지"
+          }
+        ]
       }
     ],
     "s10-7": [
@@ -458,14 +621,20 @@
         },
         "to": [
           {
-            "label": "전체 백업",
-            "sub": "어느 시점의 통째 사본"
+            "label": "전체(베이스) 백업",
+            "sub": "어느 시점의 통째 사본. 되돌아갈 수 있는 가장 이른 시점"
           },
           {
             "label": "트랜잭션 로그",
-            "sub": "binlog, WAL: 그 뒤의 변경"
+            "sub": "binlog, WAL: 그 뒤의 변경. **끊김 없이** 이어져야 함"
+          },
+          {
+            "label": "보관이 실패하면",
+            "sub": "WAL이 쌓여 디스크가 차고 서버가 내려감 → 알람",
+            "tone": "bad"
           }
-        ]
+        ],
+        "caption": "`pg_dump` 같은 논리 백업은 테이블 단위 복원에 좋지만 PITR의 바탕이 되지 못합니다. 보관 명령은 성공했을 때만 0을 돌려줘야 합니다."
       },
       {
         "type": "compare",
@@ -544,6 +713,12 @@
             "cause": "복구 연습 없음",
             "check": "분기마다 새 DB로 복구, 행 수·시간 기록 = 실제 RTO",
             "tone": "warn"
+          },
+          {
+            "symptom": "자원 지표는 정상인데 느리거나 멈춤",
+            "cause": "락 대기, 닫히지 않은 트랜잭션, 체크포인트, 부풀음, 낡은 통계, WAL 디스크",
+            "check": "`wait_event_type`별 세션 수 → 가장 오래 열린 트랜잭션 (10.8, 10.9)",
+            "tone": "bad"
           }
         ]
       },
@@ -605,6 +780,231 @@
             "tone": "bad"
           }
         ]
+      }
+    ],
+    "s10-8": [
+      {
+        "type": "seq",
+        "title": "락 대기: 끝난 문장이 아니라 끝나지 않은 트랜잭션이 막는다",
+        "actors": [
+          "트랜잭션 A",
+          "행 7",
+          "트랜잭션 B"
+        ],
+        "steps": [
+          {
+            "from": "트랜잭션 A",
+            "to": "행 7",
+            "label": "UPDATE (배타 락)"
+          },
+          {
+            "note": "문장은 끝났지만 커밋하지 않음 (`idle in transaction`)",
+            "at": "트랜잭션 A",
+            "tone": "warn"
+          },
+          {
+            "from": "트랜잭션 B",
+            "to": "행 7",
+            "label": "UPDATE → 락 대기",
+            "tone": "bad"
+          },
+          {
+            "note": "CPU도 디스크도 쓰지 않고 연결만 쥔 채 서 있음",
+            "at": "트랜잭션 B",
+            "tone": "bad"
+          },
+          {
+            "from": "트랜잭션 A",
+            "to": "행 7",
+            "label": "COMMIT (락 해제)",
+            "dashed": true
+          },
+          {
+            "note": "그제야 진행",
+            "at": "트랜잭션 B",
+            "tone": "ok"
+          }
+        ],
+        "caption": "락은 트랜잭션이 끝나야 풀립니다. PostgreSQL은 `lock_timeout`을 정하지 않으면 끝없이 기다리고, InnoDB는 기본 50초 뒤 그 문장만 실패합니다."
+      },
+      {
+        "type": "triage",
+        "title": "락의 종류와 그것이 세우는 것",
+        "heads": [
+          "락",
+          "누가 잡나",
+          "무엇이 멈추나"
+        ],
+        "rows": [
+          {
+            "symptom": "**행 락** (공유 / 배타)",
+            "cause": "`UPDATE`, `DELETE`, `SELECT ... FOR UPDATE`",
+            "check": "같은 행을 고치려는 트랜잭션. 일반 조회는 안 막힘"
+          },
+          {
+            "symptom": "**갭 락 · 넥스트 키 락** (InnoDB)",
+            "cause": "범위 조건의 잠금 읽기·수정",
+            "check": "그 범위의 틈에 넣는 `INSERT`"
+          },
+          {
+            "symptom": "**인덱스 없이 수정** (InnoDB)",
+            "cause": "스캔한 모든 레코드에 락",
+            "check": "테이블의 모든 행과 새 `INSERT`",
+            "tone": "bad"
+          },
+          {
+            "symptom": "**ACCESS EXCLUSIVE · 메타데이터 락**",
+            "cause": "`ALTER TABLE`, `DROP`, `TRUNCATE`, `VACUUM FULL`",
+            "check": "읽기를 포함한 전부. 기다리는 동안 뒤따르는 쿼리도 줄 섬",
+            "tone": "bad"
+          },
+          {
+            "symptom": "**교착**",
+            "cause": "서로가 쥔 락을 기다리는 고리",
+            "check": "DB가 한쪽을 롤백 → 같은 순서로 잠그고 재시도",
+            "tone": "warn"
+          },
+          {
+            "symptom": "**권고 락** (advisory)",
+            "cause": "앱이 정한 숫자 키 (`pg_advisory_lock`)",
+            "check": "같은 키를 잡으려는 세션. 배치 중복 실행 방지용"
+          }
+        ],
+        "caption": "의도 락(IS, IX)은 행 락을 잡기 전 테이블에 해 두는 표시일 뿐, 서로를 막지 않습니다."
+      },
+      {
+        "type": "cmds",
+        "title": "누가 누구를 막고 있나",
+        "items": [
+          {
+            "cmd": "SELECT pid, wait_event_type, wait_event, state FROM pg_stat_activity WHERE wait_event_type = 'Lock';",
+            "what": "락을 기다리는 세션. `IO`면 디스크, `Client`면 클라이언트를 기다리는 중"
+          },
+          {
+            "cmd": "SELECT pid, pg_blocking_pids(pid) FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0;",
+            "what": "막힌 세션과 그것을 막는 세션"
+          },
+          {
+            "cmd": "SELECT locktype, mode, pid FROM pg_locks WHERE NOT granted;",
+            "what": "허락받지 못한 락. 행 락 대기는 `transactionid` 대기로 보임"
+          },
+          {
+            "cmd": "SELECT * FROM sys.innodb_lock_waits;",
+            "what": "MySQL: 기다리는 쪽과 막는 쪽. `blocking_query`가 NULL이면 막는 쪽은 쉬고 있는 트랜잭션"
+          },
+          {
+            "cmd": "SHOW ENGINE INNODB STATUS",
+            "what": "MySQL: `LATEST DETECTED DEADLOCK`에 마지막 교착 한 건"
+          },
+          {
+            "cmd": "SELECT ... FOR UPDATE SKIP LOCKED",
+            "what": "잠긴 행을 건너뜀. 테이블을 작업 대기열로 쓸 때만"
+          }
+        ]
+      }
+    ],
+    "s10-9": [
+      {
+        "type": "flow",
+        "title": "쓰기 한 건이 디스크에 남는 순서",
+        "nodes": [
+          {
+            "label": "메모리의 페이지 수정",
+            "sub": "데이터 파일은 아직 그대로"
+          },
+          {
+            "label": "WAL에 기록",
+            "sub": "뒤에 이어 쓰기만 함",
+            "edge": "커밋"
+          },
+          {
+            "label": "WAL을 fsync",
+            "sub": "여기까지 와야 커밋 성공. 속도는 로그 디스크에 묶임",
+            "tone": "accent"
+          },
+          {
+            "label": "체크포인트",
+            "sub": "고쳐진 페이지를 데이터 파일로. 기본 5분 또는 WAL 1GB마다",
+            "tone": "warn"
+          },
+          {
+            "label": "옛 WAL 정리",
+            "sub": "보관 실패·죽은 슬롯이 있으면 못 지움",
+            "tone": "bad"
+          }
+        ],
+        "caption": "죽었다 살아나면 마지막 체크포인트부터 로그를 읽어 분석 → 재실행 → 커밋 못 한 것 되돌리기 순으로 복구합니다."
+      },
+      {
+        "type": "triage",
+        "title": "저장 엔진의 뒤치다꺼리가 밀리면",
+        "heads": [
+          "보이는 것",
+          "원인",
+          "확인 · 조치"
+        ],
+        "rows": [
+          {
+            "symptom": "CPU는 한가한데 커밋이 느림",
+            "cause": "로그 디스크의 `fsync` 지연",
+            "check": "로그가 있는 디스크의 쓰기 지연"
+          },
+          {
+            "symptom": "쓰기 지연이 몇 분 간격으로 튐",
+            "cause": "체크포인트가 페이지를 몰아서 내림",
+            "check": "체크포인트가 너무 잦다는 로그 → `max_wal_size` 상향",
+            "tone": "warn"
+          },
+          {
+            "symptom": "행 수는 그대로인데 테이블이 커지고 서서히 느려짐",
+            "cause": "죽은 행을 못 치움: 긴 트랜잭션, 준비된 트랜잭션, 복제 슬롯",
+            "check": "`n_dead_tup`, `age(backend_xmin)`이 큰 세션",
+            "tone": "warn"
+          },
+          {
+            "symptom": "`pg_wal`이 디스크를 채움 → 서버 중단",
+            "cause": "WAL 보관 실패 또는 죽은 복제 슬롯",
+            "check": "보관 명령 로그, `pg_replication_slots`",
+            "tone": "bad"
+          },
+          {
+            "symptom": "쓰기가 전부 거부됨",
+            "cause": "트랜잭션 ID 고갈: 청소가 계속 밀림",
+            "check": "`age(datfrozenxid)` → 붙잡는 것을 정리하고 vacuum",
+            "tone": "bad"
+          }
+        ],
+        "caption": "`VACUUM FULL`은 크기를 줄이지만 읽기까지 막습니다. 평소에 일반 vacuum이 제때 돌게 합니다."
+      },
+      {
+        "type": "timeline",
+        "title": "트랜잭션 ID가 닳아 가는 단계 (PostgreSQL)",
+        "items": [
+          {
+            "t": "2억",
+            "label": "강제 청소 시작",
+            "sub": "`autovacuum_freeze_max_age` 기본값. autovacuum을 꺼도 돎",
+            "tone": "ok"
+          },
+          {
+            "t": "20억",
+            "label": "넘기 전에 반드시 한 번 vacuum",
+            "sub": "32비트 ID는 약 40억에서 한 바퀴"
+          },
+          {
+            "t": "1억 남음",
+            "label": "경고 로그",
+            "sub": "`must be vacuumed within N transactions`. 문턱은 버전마다 다름(17은 4,000만)",
+            "tone": "warn"
+          },
+          {
+            "t": "300만 남음",
+            "label": "새 ID 발급 거부",
+            "sub": "읽기 전용만 가능. 쓰기 전면 중단",
+            "tone": "bad"
+          }
+        ],
+        "caption": "`SELECT datname, age(datfrozenxid) FROM pg_database;`가 계속 자라면 청소가 따라가지 못하는 것입니다."
       }
     ]
   }

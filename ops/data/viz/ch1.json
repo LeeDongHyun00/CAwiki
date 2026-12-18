@@ -1,6 +1,6 @@
 {
   "id": "ch1",
-  "hook": "지도의 모든 상자를 열면 나오는 CPU, 메모리, 디스크, 네트워크 카드. 성능 문제는 이 넷 중 하나가 바닥나는 일이다.",
+  "hook": "지도의 모든 상자를 열면 나오는 CPU, 메모리, 디스크, 네트워크 카드. 느리면 이 넷부터 보고, 넷 다 한가하면 줄을 찾는다.",
   "sections": {
     "inmap": [
       {
@@ -23,7 +23,8 @@
           { "symptom": "전부가 조금씩 느려지고 대기 줄이 생김", "cause": "CPU (계산)", "check": "`top`, `uptime`의 load average" },
           { "symptom": "스왑으로 급격히 느려지거나 프로세스가 죽음", "cause": "메모리 (실행 중인 것을 담아 둠)", "check": "`free -h`", "tone": "bad" },
           { "symptom": "쓰기 실패, 읽고 쓰는 대기가 길어짐", "cause": "저장장치 (영구 보관)", "check": "`df -h`, `iostat -x 1`" },
-          { "symptom": "연결 지연, 패킷 손실", "cause": "네트워크 카드 (주고받기)", "check": "`ip -s link`, `sar -n DEV 1`" }
+          { "symptom": "연결 지연, 패킷 손실", "cause": "네트워크 카드 (주고받기)", "check": "`ip -s link`, `sar -n DEV 1`" },
+          { "symptom": "네 부품이 모두 한가한데 느리거나 실패", "cause": "부품이 아닌 것: 락, 풀, 한도 (2장)", "check": "`vmstat 1`, `pidstat -w 1`, 스레드 덤프", "tone": "accent" }
         ]
       },
       {
@@ -95,6 +96,17 @@
           { "tag": "가상 서버", "title": "`%st` (steal)", "body": "높으면 다른 가상 서버에 CPU를 빼앗김. 호스트 쪽 문제", "tone": "warn" },
           { "tag": "ISA", "title": "x86-64 vs ARM", "body": "같은 프로그램도 ISA별로 따로 빌드" }
         ]
+      },
+      {
+        "type": "triage",
+        "title": "평균이 숨기는 것, 인터럽트가 쓰는 것",
+        "heads": ["보이는 것", "뜻", "확인"],
+        "rows": [
+          { "symptom": "평균 CPU는 낮은데 한 코어만 100%", "cause": "단일 스레드 병목. 8코어에서 평균 12.5%로 보임", "check": "`mpstat -P ALL 1`, `top -H -p <PID>`", "tone": "warn" },
+          { "symptom": "5분 평균은 80%인데 요청이 밀림", "cause": "몇 초씩 100%에 붙는 순간 포화", "check": "`vmstat 1`의 r이 코어 수보다 큰가" },
+          { "symptom": "한 코어만 `%soft`가 100% 가까이", "cause": "네트워크 수신 처리가 그 코어에 몰림", "check": "`mpstat -P ALL 1` · 수신 큐 분산(RSS), `irqbalance`", "tone": "warn" }
+        ],
+        "caption": "장치는 **인터럽트**로 CPU를 부릅니다. 그 처리 시간은 `us`, `sy`가 아니라 `hi`, `si`(`%irq`, `%soft`)로 따로 나옵니다."
       }
     ],
     "s1-4": [
@@ -115,6 +127,8 @@
         "items": [
           { "label": "레지스터", "value": 0.5, "display": "1ns 미만" },
           { "label": "L1 캐시", "value": 1, "display": "약 1ns" },
+          { "label": "분기 예측 실패", "value": 5, "display": "약 5ns" },
+          { "label": "경합 없는 락", "value": 25, "display": "잠그고 풀기 약 25ns", "tone": "ok" },
           { "label": "L2/L3 캐시", "value": 40, "display": "약 4~40ns" },
           { "label": "메인 메모리", "value": 100, "display": "약 100ns", "tone": "accent" },
           { "label": "NVMe SSD", "value": 100000, "display": "약 100μs" },
@@ -130,6 +144,16 @@
         "cols": [
           { "title": "시간 지역성", "points": ["방금 쓴 데이터는 곧 다시 쓰인다"] },
           { "title": "공간 지역성", "points": ["근처 데이터도 곧 쓰인다"] }
+        ]
+      },
+      {
+        "type": "cards",
+        "title": "같은 메모리라도 거리가 다르다",
+        "items": [
+          { "tag": "64바이트", "title": "캐시 줄", "body": "캐시는 줄 단위로 가져옴. 근처 데이터가 함께 딸려 옴" },
+          { "tag": "코어를 늘릴수록 느림", "title": "거짓 공유", "body": "서로 다른 변수가 같은 캐시 줄에 있어 코어끼리 줄을 계속 다시 가져옴 · `perf c2c`", "tone": "warn" },
+          { "tag": "큰 서버", "title": "NUMA", "body": "자기 노드의 메모리는 가깝고 다른 노드는 멂. 전체는 남는데 한 노드만 바닥날 수 있음", "tone": "warn" },
+          { "tag": "락", "title": "잠그는 것은 싸다", "body": "느린 것은 기다리는 시간 (2.11)", "tone": "accent" }
         ]
       }
     ],
@@ -151,7 +175,20 @@
           { "label": "블록", "sub": "블록 단위로 씀 · EBS" },
           { "label": "파일", "sub": "폴더와 파일로 씀 · NFS" },
           { "label": "객체", "sub": "키로 통째로 넣고 뺌 · S3" }
-        ]
+        ],
+        "caption": "`처리량 = IOPS × I/O 크기`. 작은 I/O는 IOPS 한도에, 큰 I/O는 처리량 한도에 먼저 닿습니다. 클라우드 볼륨은 한도가 정해져 있어(예: gp3 기본 3,000 IOPS, 125 MiB/s) 한도나 버스트 크레딧 고갈로 갑자기 느려집니다."
+      },
+      {
+        "type": "layers",
+        "title": "write()에서 디스크까지: 전원이 나가면 어디까지 남나",
+        "items": [
+          { "tag": "프로그램", "label": "write() 성공", "sub": "메모리에 들어갔다는 뜻일 뿐" },
+          { "tag": "운영체제", "label": "페이지 캐시", "sub": "fsync 하지 않은 쓰기는 사라짐. 밀리면 쓰는 프로세스가 멈춤 (`vm.dirty_ratio`)", "tone": "warn" },
+          { "tag": "컨트롤러", "label": "RAID 컨트롤러 캐시", "sub": "배터리(BBU)가 없으면 사라짐" },
+          { "tag": "디스크", "label": "디스크의 쓰기 캐시", "sub": "전원 손실에 대비하지 않은 디스크는 잃음", "tone": "warn" },
+          { "tag": "남는 곳", "label": "저장 매체", "sub": "`fsync()`가 여기까지 내보내고 기다림. 그래서 비쌈: 커밋 속도 = fsync 속도", "tone": "ok" }
+        ],
+        "caption": "뒤늦게 실패한 쓰기는 `write()`가 아니라 나중의 `fsync()`에서 오류(`EIO`)로 돌아옵니다."
       }
     ],
     "s1-7": [
@@ -178,8 +215,13 @@
           { "cmd": "top", "what": "`%us`(앱) / `%sy`(커널) / `%wa`(디스크 대기) 중 어디가 높은가" },
           { "cmd": "free -h", "what": "available이 거의 0이고 swap used가 늘면 메모리 부족" },
           { "cmd": "df -h", "what": "100%면 로그도 못 쓰고 DB도 멈춤" },
-          { "cmd": "iostat -x 1", "what": "`r_await`, `w_await`가 크게 늘면 디스크 병목. NVMe의 `%util` 100%는 포화가 아닐 수 있음" }
-        ]
+          { "cmd": "iostat -x 1", "what": "`r_await`, `w_await`가 크게 늘면 디스크 병목. NVMe의 `%util` 100%는 포화가 아닐 수 있음" },
+          { "cmd": "vmstat 1", "what": "r > 코어 수면 CPU 포화, b가 크면 I/O 대기, si/so가 0이 아니면 스왑 중" },
+          { "cmd": "mpstat -P ALL 1", "what": "코어별: 한 코어만 100%인가, `%soft`나 `%steal`이 높은가" },
+          { "cmd": "pidstat 1", "what": "어느 프로세스가 CPU를 쓰는가" },
+          { "cmd": "dmesg -T | tail", "what": "커널이 남긴 말: OOM Killer, TCP 요청 드롭, 장치 오류" }
+        ],
+        "caption": "자원마다 세 가지를 묻습니다(USE 방법): 사용률(얼마나 바빴나), 포화(밀린 일이 있나), 오류(실패가 있었나). 사용률이 낮다고 통과시키지 않습니다."
       },
       {
         "type": "triage",
@@ -192,7 +234,10 @@
           { "symptom": "디스크 100%", "cause": "로그나 임시 파일 누적", "check": "`du -sh /var/log/*`, 로그 로테이션" },
           { "symptom": "`df -h`는 여유인데 No space left", "cause": "아이노드 고갈 (작은 파일 수백만 개)", "check": "`df -i`", "tone": "warn" },
           { "symptom": "`rm` 했는데 `df -h` 그대로", "cause": "프로세스가 지운 파일을 아직 열고 있음", "check": "`lsof +L1` → 재시작, 또는 `truncate -s 0`", "tone": "warn" },
-          { "symptom": "로그 없이 프로세스가 죽음 (상황 3)", "cause": "OOM Killer", "check": "`dmesg -T | grep -i 'killed process'`", "tone": "bad" }
+          { "symptom": "로그 없이 프로세스가 죽음 (상황 3)", "cause": "OOM Killer", "check": "`dmesg -T | grep -i 'killed process'`", "tone": "bad" },
+          { "symptom": "load average는 높은데 `%us`, `%sy`는 낮음", "cause": "I/O를 기다리는 줄 (load는 I/O 대기도 셈)", "check": "`vmstat 1`의 b, wa · `iostat -x 1`" },
+          { "symptom": "평균 CPU는 낮은데 한 코어만 100%", "cause": "단일 스레드 병목", "check": "`mpstat -P ALL 1`, `top -H`" },
+          { "symptom": "네 자원이 모두 한가한데 느림 (상황 5)", "cause": "소프트웨어가 만든 줄: 락, 풀, 한도, 다른 서버의 응답", "check": "`pidstat -w 1`의 cswch/s, 스레드 덤프, 추적(17장)", "tone": "accent" }
         ]
       },
       {

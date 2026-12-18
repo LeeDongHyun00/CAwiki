@@ -3,161 +3,912 @@
   "hook": "브라우저 테두리와 밖으로 나가는 화살표에 울타리를 세워, 남의 스크립트가 사용자 권한으로 움직이지 못하게 한다.",
   "sections": {
     "inmap": [
-      { "type": "seq", "title": "다른 출처(api.example.com)로 요청할 때 (29.1)",
-        "actors": ["우리 페이지", "브라우저", "API 서버"],
-        "steps": [
-          { "note": "출처 = 스킴 + 호스트 + 포트. 다르면 남", "at": "브라우저" },
-          { "from": "우리 페이지", "to": "브라우저", "label": "다른 출처로 요청" },
-          { "from": "브라우저", "to": "API 서버", "label": "1. OPTIONS (사전 요청)" },
-          { "from": "API 서버", "to": "브라우저", "label": "2. `Allow-Origin` 허용 헤더", "dashed": true },
-          { "from": "브라우저", "to": "API 서버", "label": "3. 허용이면 진짜 요청", "tone": "ok" },
-          { "note": "허용이 아니면 브라우저가 막음 (CORS)", "at": "브라우저", "tone": "bad" }
-        ] },
-      { "type": "matrix", "title": "공격 세 가지와 막는 곳",
-        "headers": ["공격", "무슨 일", "막는 것", "본문"],
-        "rows": [
-          ["XSS", "우리 페이지 안에서 남의 스크립트 실행", "출력 이스케이프, CSP", "29.2"],
-          ["CSRF", "남의 페이지가 사용자 쿠키로 우리 API 호출", "SameSite 쿠키, 토큰", "29.4"],
-          ["공급망", "불러온 서드파티가 변조됨", "SRI, CSP", "29.5"]
+      {
+        "type": "seq",
+        "title": "다른 출처(api.example.com)로 요청할 때 (29.1)",
+        "actors": [
+          "우리 페이지",
+          "브라우저",
+          "API 서버"
         ],
-        "caption": "토큰의 자리(29.3): HttpOnly 쿠키는 스크립트가 못 읽고 localStorage는 읽습니다. 브라우저로 보낸 코드는 전부 공개된 것입니다(29.6)." },
-      { "type": "triage", "title": "부품별 고장과 확인",
-        "heads": ["잘못되면 보이는 것", "부품", "확인"],
+        "steps": [
+          {
+            "note": "출처 = 스킴 + 호스트 + 포트. 다르면 남",
+            "at": "브라우저"
+          },
+          {
+            "from": "우리 페이지",
+            "to": "브라우저",
+            "label": "다른 출처로 요청"
+          },
+          {
+            "from": "브라우저",
+            "to": "API 서버",
+            "label": "1. OPTIONS (사전 요청)"
+          },
+          {
+            "from": "API 서버",
+            "to": "브라우저",
+            "label": "2. `Allow-Origin` 허용 헤더",
+            "dashed": true
+          },
+          {
+            "from": "브라우저",
+            "to": "API 서버",
+            "label": "3. 허용이면 진짜 요청",
+            "tone": "ok"
+          },
+          {
+            "note": "허용이 아니면 브라우저가 막음 (CORS)",
+            "at": "브라우저",
+            "tone": "bad"
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "공격 세 가지와 막는 곳",
+        "headers": [
+          "공격",
+          "무슨 일",
+          "막는 것",
+          "본문"
+        ],
         "rows": [
-          { "symptom": "curl은 되는데 브라우저만 실패", "cause": "동일 출처 정책과 CORS (29.1)", "check": "콘솔 오류, OPTIONS 응답 헤더" },
-          { "symptom": "게시글에 넣은 스크립트가 실행됨", "cause": "출력 이스케이프 (29.2)", "check": "HTML에 직접 넣는 코드", "tone": "bad" },
-          { "symptom": "정상 스크립트 차단, 또는 너무 느슨함", "cause": "CSP (29.2, 29.7)", "check": "콘솔의 CSP 위반, 보고 수집" },
-          { "symptom": "다른 사이트 요청이 성공, 또는 쿠키가 안 감", "cause": "쿠키 속성 (29.3, 29.4)", "check": "HttpOnly, Secure, SameSite" },
-          { "symptom": "변조된 스크립트 실행", "cause": "SRI (29.5)", "check": "script의 integrity 속성", "tone": "bad" }
-        ] },
-      { "type": "callout", "tone": "accent",
+          [
+            "XSS",
+            "우리 페이지 안에서 남의 스크립트 실행",
+            "출력 이스케이프, CSP",
+            "29.2"
+          ],
+          [
+            "CSRF",
+            "남의 페이지가 사용자 쿠키로 우리 API 호출",
+            "SameSite 쿠키, 토큰",
+            "29.4"
+          ],
+          [
+            "공급망",
+            "불러온 서드파티가 변조됨",
+            "SRI, CSP",
+            "29.5"
+          ]
+        ],
+        "caption": "토큰의 자리(29.3): HttpOnly 쿠키는 스크립트가 못 읽고 localStorage는 읽습니다. 브라우저로 보낸 코드는 전부 공개된 것입니다(29.6)."
+      },
+      {
+        "type": "triage",
+        "title": "부품별 고장과 확인",
+        "heads": [
+          "잘못되면 보이는 것",
+          "부품",
+          "확인"
+        ],
+        "rows": [
+          {
+            "symptom": "curl은 되는데 브라우저만 실패",
+            "cause": "동일 출처 정책과 CORS (29.1)",
+            "check": "콘솔 오류, OPTIONS 응답 헤더"
+          },
+          {
+            "symptom": "게시글에 넣은 스크립트가 실행됨",
+            "cause": "출력 이스케이프 (29.2)",
+            "check": "HTML에 직접 넣는 코드",
+            "tone": "bad"
+          },
+          {
+            "symptom": "정상 스크립트 차단, 또는 너무 느슨함",
+            "cause": "CSP (29.2, 29.7)",
+            "check": "콘솔의 CSP 위반, 보고 수집"
+          },
+          {
+            "symptom": "다른 사이트 요청이 성공, 또는 쿠키가 안 감",
+            "cause": "쿠키 속성 (29.3, 29.4)",
+            "check": "HttpOnly, Secure, SameSite"
+          },
+          {
+            "symptom": "변조된 스크립트 실행",
+            "cause": "SRI (29.5)",
+            "check": "script의 integrity 속성",
+            "tone": "bad"
+          },
+          {
+            "symptom": "로컬에선 되는데 배포하면 API 호출이 막힘",
+            "cause": "혼합 콘텐츠 차단 (29.1)",
+            "check": "콘솔의 Mixed Content, 요청 주소의 스킴",
+            "tone": "warn"
+          },
+          {
+            "symptom": "인증서 만료 뒤 경고를 넘어갈 수도 없음",
+            "cause": "HSTS (29.7)",
+            "check": "응답의 `Strict-Transport-Security`",
+            "tone": "warn"
+          },
+          {
+            "symptom": "남의 창 메시지를 믿음, 우리 링크가 피싱 사이트로 보냄",
+            "cause": "메시지·리다이렉트 검증 (29.9)",
+            "check": "`message` 리스너의 `origin` 검사, `next` 처리",
+            "tone": "bad"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "accent",
         "text": "CORS는 서버를 지키는 장치가 아니라 **브라우저가 사용자를 지키는 장치**입니다.",
-        "sub": "그래서 브라우저에서만 막힙니다. 진짜 방어는 서버가 합니다(18장)." }
+        "sub": "그래서 브라우저에서만 막힙니다. 진짜 방어는 서버가 합니다(18장)."
+      }
     ],
     "s29-1": [
-      { "type": "branch", "title": "모든 요청이 사전 요청을 거치지는 않는다",
-        "from": { "label": "다른 출처로의 요청" },
-        "to": [
-          { "label": "단순 요청", "sub": "GET, 폼 형식 POST → OPTIONS 없이 바로 처리됨", "tone": "warn" },
-          { "label": "사전 요청 필요", "sub": "`application/json`, `Authorization` → OPTIONS 먼저" }
+      {
+        "type": "matrix",
+        "title": "동일 출처 정책이 막는 것과 막지 않는 것",
+        "headers": [
+          "종류",
+          "예",
+          "다른 출처에 대해",
+          "그래서 생기는 문제"
         ],
-        "caption": "브라우저가 막는 것은 스크립트가 응답을 읽는 것뿐입니다. 그래서 CORS는 CSRF 방어가 되지 못합니다." },
-      { "type": "callout", "tone": "bad",
-        "text": "인증 쿠키 API에서 `Access-Control-Allow-Origin`을 요청 출처 그대로 돌려주며 자격 증명을 허용하면, 모든 사이트에 문을 여는 것입니다." }
+        "rows": [
+          [
+            "쓰기",
+            "링크, 리다이렉트, 폼 제출",
+            "대체로 허용",
+            "CSRF (29.4)"
+          ],
+          [
+            "끼워 넣기",
+            "`<script>`, `<img>`, `<iframe>`",
+            "대체로 허용",
+            "클릭재킹, 서드파티 (29.4, 29.5)"
+          ],
+          [
+            "읽기",
+            "스크립트가 응답을 들여다봄",
+            "금지. CORS가 여는 것",
+            "-"
+          ]
+        ],
+        "caption": "`localStorage`와 IndexedDB는 출처별로 분리되지만, 쿠키는 부모 도메인에도 심을 수 있습니다."
+      },
+      {
+        "type": "branch",
+        "title": "모든 요청이 사전 요청을 거치지는 않는다",
+        "from": {
+          "label": "다른 출처로의 요청"
+        },
+        "to": [
+          {
+            "label": "단순 요청",
+            "sub": "GET·HEAD·POST + 기본 헤더만 + 폼 형식 `Content-Type` → OPTIONS 없이 바로 처리됨",
+            "tone": "warn"
+          },
+          {
+            "label": "사전 요청 필요",
+            "sub": "`application/json`, `Authorization`, 커스텀 헤더 하나라도 → OPTIONS 먼저"
+          }
+        ],
+        "caption": "브라우저가 막는 것은 스크립트가 응답을 읽는 것뿐입니다. 그래서 CORS는 CSRF 방어가 되지 못합니다. 사전 요청 결과의 캐시는 기본 5초이고 `Access-Control-Max-Age`로 늘립니다(상한: 크로미움 2시간, 파이어폭스 24시간)."
+      },
+      {
+        "type": "triage",
+        "title": "쿠키를 싣는 요청의 제약과 그 밖의 막힘",
+        "heads": [
+          "보이는 것",
+          "규칙",
+          "처방"
+        ],
+        "rows": [
+          {
+            "symptom": "쿠키와 함께 보낸 요청이 거부됨",
+            "cause": "자격 증명 요청에서는 `Allow-Origin`·`Allow-Headers`·`Allow-Methods`·`Expose-Headers`에 `*` 불가",
+            "check": "값을 하나하나 적고 `Allow-Credentials: true`",
+            "tone": "bad"
+          },
+          {
+            "symptom": "요청 출처를 그대로 돌려주며 자격 증명 허용",
+            "cause": "모든 사이트에 문을 여는 것. `null`도 허용 금지",
+            "check": "허용 목록과 대조한 정확한 출처만",
+            "tone": "bad"
+          },
+          {
+            "symptom": "서버가 허용했는데 쿠키가 안 실림",
+            "cause": "서드파티 쿠키 정책과 `SameSite`가 앞섬",
+            "check": "같은 사이트 아래에 두거나 프록시"
+          },
+          {
+            "symptom": "코드에서 응답 헤더가 `null`",
+            "cause": "기본으로 읽히는 헤더는 일곱 개뿐",
+            "check": "`Access-Control-Expose-Headers`"
+          },
+          {
+            "symptom": "콘솔에 Mixed Content",
+            "cause": "HTTPS 페이지의 `http://` 요청. 스크립트·fetch는 차단, localhost는 예외",
+            "check": "자원을 HTTPS로",
+            "tone": "warn"
+          }
+        ]
+      }
     ],
     "s29-2": [
-      { "type": "compare", "title": "XSS 세 유형",
+      {
+        "type": "compare",
+        "title": "XSS 세 유형",
         "cols": [
-          { "title": "저장형", "points": ["DB에 저장된 악성 내용(게시글, 닉네임)이", "다른 사용자에게 출력"] },
-          { "title": "반사형", "points": ["URL 파라미터 내용이", "그대로 페이지에 출력"] },
-          { "title": "DOM 기반", "points": ["클라이언트 JS가 신뢰할 수 없는 값을", "`innerHTML` 등에 넣음"] }
-        ] },
-      { "type": "layers", "title": "여러 겹의 방어",
+          {
+            "title": "저장형",
+            "points": [
+              "DB에 저장된 악성 내용(게시글, 닉네임)이",
+              "다른 사용자에게 출력"
+            ]
+          },
+          {
+            "title": "반사형",
+            "points": [
+              "URL 파라미터 내용이",
+              "그대로 페이지에 출력"
+            ]
+          },
+          {
+            "title": "DOM 기반",
+            "points": [
+              "클라이언트 JS가 신뢰할 수 없는 값을",
+              "`innerHTML` 등에 넣음"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "출력 인코딩은 자리마다 다르다",
+        "headers": [
+          "값이 들어가는 자리",
+          "필요한 처리"
+        ],
+        "rows": [
+          [
+            "HTML 본문",
+            "`&` `<` `>` `\"` `'`를 엔티티로"
+          ],
+          [
+            "HTML 속성",
+            "속성용 인코딩 + 값은 항상 따옴표로"
+          ],
+          [
+            "자바스크립트 안의 값",
+            "그 자리에 맞는 인코더. 따옴표만 바꾸는 것으로는 부족"
+          ],
+          [
+            "URL의 쿼리 값",
+            "값만 퍼센트 인코딩. `href`에 넣을 땐 속성 인코딩도"
+          ],
+          [
+            "`<script>` 안, 이벤트 핸들러 속성, `javascript:` 주소, `eval`",
+            "인코딩으로 안전해지지 않음. 값을 넣지 않음"
+          ]
+        ],
+        "caption": "DOM에는 `textContent`처럼 값을 글자로만 다루는 API를 씁니다. 소독한 문자열은 다시 고치지 않습니다."
+      },
+      {
+        "type": "layers",
+        "title": "여러 겹의 방어",
         "items": [
-          { "label": "자동 이스케이프", "sub": "`innerHTML`류 우회 API 피함, 필요하면 DOMPurify", "tag": "1겹" },
-          { "label": "URL 검사", "sub": "`href`에 `javascript:` 스킴 차단", "tag": "2겹" },
-          { "label": "CSP", "sub": "허용한 출처의 스크립트만 실행. nonce 권장, 보고 전용 → 강제", "tag": "최후", "tone": "accent" }
-        ] }
+          {
+            "label": "자리에 맞는 인코딩",
+            "sub": "프레임워크의 자동 이스케이프. `innerHTML`류는 피하고 필요하면 DOMPurify",
+            "tag": "1겹"
+          },
+          {
+            "label": "URL 검사",
+            "sub": "`href`에 `javascript:` 스킴 차단",
+            "tag": "2겹"
+          },
+          {
+            "label": "Trusted Types",
+            "sub": "`innerHTML` 같은 자리가 정책을 거친 값만 받게 함",
+            "tag": "3겹"
+          },
+          {
+            "label": "CSP",
+            "sub": "nonce(응답마다 새로, 캐시 금지)나 해시(정적 HTML). 인라인·이벤트 속성·`eval`은 기본 차단",
+            "tag": "최후",
+            "tone": "accent"
+          }
+        ],
+        "caption": "CSP는 두 번째 방어선입니다. `<meta>`로는 `frame-ancestors`와 보고 전용 모드를 쓸 수 없습니다."
+      }
     ],
     "s29-3": [
-      { "type": "matrix", "title": "토큰 저장 위치",
-        "headers": ["저장 위치", "XSS에 대해", "CSRF에 대해", "평가"],
-        "rows": [
-          ["localStorage", "스크립트가 읽어 탈취 가능", "자동 전송 안 돼 안전", "편하지만 XSS 한 번에 유출"],
-          ["HttpOnly 쿠키", "JS가 읽을 수 없음", "자동 전송돼 방어 필요", "권장. `Secure`, `SameSite`와 함께"],
-          ["메모리(변수)", "탈취 어렵지만 불가능하진 않음", "안전", "새로고침하면 사라져 리프레시 흐름 필요"]
+      {
+        "type": "matrix",
+        "title": "토큰 저장 위치",
+        "headers": [
+          "저장 위치",
+          "XSS에 대해",
+          "CSRF에 대해",
+          "평가"
         ],
-        "caption": "HttpOnly 쿠키도 XSS 자체를 막지는 않습니다. 훔치지 못할 뿐 그 자리에서 사용자 대신 요청은 보낼 수 있습니다." },
-      { "type": "compare", "title": "널리 쓰이는 구성",
+        "rows": [
+          [
+            "localStorage",
+            "스크립트가 읽어 탈취 가능",
+            "자동 전송 안 돼 안전",
+            "편하지만 XSS 한 번에 유출"
+          ],
+          [
+            "HttpOnly 쿠키",
+            "JS가 읽을 수 없음",
+            "자동 전송돼 방어 필요",
+            "권장. `Secure`, `SameSite`와 함께"
+          ],
+          [
+            "메모리(변수)",
+            "탈취 어렵지만 불가능하진 않음",
+            "안전",
+            "새로고침하면 사라져 리프레시 흐름 필요"
+          ]
+        ],
+        "caption": "HttpOnly 쿠키도 XSS 자체를 막지는 않습니다. 훔치지 못할 뿐 그 자리에서 사용자 대신 요청은 보낼 수 있습니다."
+      },
+      {
+        "type": "compare",
+        "title": "널리 쓰이는 구성",
         "cols": [
-          { "title": "리프레시 토큰", "points": ["HttpOnly, Secure, SameSite 쿠키"], "tone": "ok" },
-          { "title": "액세스 토큰", "points": ["짧은 수명으로 메모리에", "또는 BFF가 대신 보관"], "tone": "ok" }
-        ] }
+          {
+            "title": "리프레시 토큰",
+            "points": [
+              "HttpOnly, Secure, SameSite 쿠키"
+            ],
+            "tone": "ok"
+          },
+          {
+            "title": "액세스 토큰",
+            "points": [
+              "짧은 수명으로 메모리에",
+              "또는 BFF가 대신 보관"
+            ],
+            "tone": "ok"
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "브라우저 앱의 OAuth: 세 가지 구조",
+        "headers": [
+          "구조",
+          "토큰이 있는 곳",
+          "브라우저가 가진 것",
+          "평가"
+        ],
+        "rows": [
+          [
+            "BFF",
+            "전부 서버",
+            "세션 쿠키뿐",
+            "민감한 앱에 강하게 권장"
+          ],
+          [
+            "토큰 중개 백엔드",
+            "리프레시 토큰은 서버",
+            "액세스 토큰",
+            "BFF보다 약함"
+          ],
+          [
+            "브라우저가 직접",
+            "전부 브라우저",
+            "액세스·리프레시 토큰",
+            "악성 스크립트에 모두 노출"
+          ]
+        ],
+        "caption": "어느 구조든 인가 코드 + PKCE를 쓰고 암묵적(Implicit) 흐름은 쓰지 않습니다. 악성 스크립트는 토큰을 훔치지 않고도 대신 요청하고 새 토큰을 받아 내므로, 저장 위치는 피해를 줄일 뿐 XSS 방지를 대신하지 못합니다."
+      }
     ],
     "s29-4": [
-      { "type": "seq", "title": "CSRF가 성립하는 방식",
-        "actors": ["남의 사이트", "사용자 브라우저", "우리 서버"],
+      {
+        "type": "seq",
+        "title": "CSRF가 성립하는 방식",
+        "actors": [
+          "남의 사이트",
+          "사용자 브라우저",
+          "우리 서버"
+        ],
         "steps": [
-          { "from": "남의 사이트", "to": "사용자 브라우저", "label": "우리 서버로 요청을 보내게 시킴", "tone": "bad" },
-          { "from": "사용자 브라우저", "to": "우리 서버", "label": "요청 + 쿠키 자동 첨부", "tone": "bad" },
-          { "note": "막기: `SameSite` 쿠키, CSRF 토큰, 상태 변경에 GET 금지", "at": "우리 서버", "tone": "ok" }
-        ] },
-      { "type": "callout", "tone": "warn",
+          {
+            "from": "남의 사이트",
+            "to": "사용자 브라우저",
+            "label": "우리 서버로 요청을 보내게 시킴",
+            "tone": "bad"
+          },
+          {
+            "from": "사용자 브라우저",
+            "to": "우리 서버",
+            "label": "요청 + 쿠키 자동 첨부",
+            "tone": "bad"
+          },
+          {
+            "note": "막기: `SameSite` 쿠키, CSRF 토큰, 상태 변경에 GET 금지",
+            "at": "우리 서버",
+            "tone": "ok"
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "SameSite의 세 값",
+        "headers": [
+          "값",
+          "다른 사이트에서 온 요청에 쿠키가 실리나",
+          "빈틈"
+        ],
+        "rows": [
+          [
+            "`Strict`",
+            "실리지 않음",
+            "링크로 들어온 첫 요청도 로그인 안 된 것처럼 보임"
+          ],
+          [
+            "`Lax`",
+            "주소창이 바뀌는 GET 이동에만",
+            "GET으로 상태를 바꾸는 주소, 같은 사이트의 다른 하위 도메인"
+          ],
+          [
+            "`None`",
+            "항상 (`Secure` 필수)",
+            "보호 없음"
+          ]
+        ],
+        "caption": "값을 적지 않으면 브라우저마다 기본이 다릅니다. SameSite는 한 겹으로 두고, 동기화 토큰·서명된 이중 제출 쿠키·`Sec-Fetch-Site` 검사·`Origin` 정확 비교 가운데 하나를 함께 씁니다. XSS가 있으면 모두 무너집니다."
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
         "text": "클릭재킹: 우리 페이지를 투명한 iframe으로 덮어 버튼을 누르게 합니다.",
-        "sub": "CSP `frame-ancestors`나 `X-Frame-Options`로 다른 사이트에 삽입되는 것을 막습니다." }
+        "sub": "`frame-ancestors`가 있으면 `X-Frame-Options`는 무시됩니다. `ALLOW-FROM`은 폐기되었고, 둘 다 `<meta>`로는 동작하지 않으며 모든 응답에 붙여야 합니다."
+      }
     ],
     "s29-5": [
-      { "type": "cards", "title": "공급망 지키기",
+      {
+        "type": "cards",
+        "title": "공급망 지키기",
         "items": [
-          { "title": "락파일", "body": "커밋하고 CI에서는 락파일대로만 설치" },
-          { "title": "취약점 검사 자동화", "body": "업데이트는 정기적으로 작은 단위로" },
-          { "title": "설치 스크립트 제한", "body": "새 의존성은 검토" },
-          { "title": "SRI", "body": "외부 CDN 스크립트에 `integrity`. 내용이 바뀌면 실행 안 됨", "tone": "accent" },
-          { "title": "결제·로그인 페이지", "body": "서드파티 스크립트 최소화. 결제 정보 탈취의 주 경로", "tone": "warn" }
-        ] }
+          {
+            "title": "락파일",
+            "body": "커밋하고 CI에서는 락파일대로만 설치"
+          },
+          {
+            "title": "취약점 검사 자동화",
+            "body": "업데이트는 정기적으로 작은 단위로"
+          },
+          {
+            "title": "설치 스크립트 제한",
+            "body": "새 의존성은 검토"
+          },
+          {
+            "title": "SRI",
+            "body": "외부 CDN 스크립트에 `integrity`. 내용이 바뀌면 실행 안 됨",
+            "tone": "accent"
+          },
+          {
+            "title": "결제·로그인 페이지",
+            "body": "서드파티 스크립트 최소화. 결제 정보 탈취의 주 경로",
+            "tone": "warn"
+          }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "SRI와 서드파티 격리",
+        "heads": [
+          "상황",
+          "알아 둘 것",
+          "할 일"
+        ],
+        "rows": [
+          {
+            "symptom": "해시가 맞는데도 로드 실패",
+            "cause": "다른 출처 자원은 CORS로 받아야 검사됨",
+            "check": "`crossorigin` 속성 + 서버의 `Allow-Origin`"
+          },
+          {
+            "symptom": "어느 날 기능이 통째로 죽음",
+            "cause": "파일 내용이 바뀌어 해시 불일치 → 네트워크 오류 처리",
+            "check": "버전이 고정된 주소에만 SRI",
+            "tone": "bad"
+          },
+          {
+            "symptom": "내용이 수시로 바뀌는 스크립트",
+            "cause": "SRI를 쓸 수 없음. 우리 코드와 같은 권한으로 실행",
+            "check": "자체 서빙, 다른 출처의 `sandbox` iframe",
+            "tone": "warn"
+          },
+          {
+            "symptom": "태그 매니저",
+            "cause": "코드 리뷰 없이 운영에 스크립트가 들어감",
+            "check": "게시 권한 제한, 코드처럼 검토"
+          }
+        ]
+      }
     ],
     "s29-6": [
-      { "type": "cards", "title": "프론트엔드에 넣으면 안 되는 것",
+      {
+        "type": "cards",
+        "title": "프론트엔드에 넣으면 안 되는 것",
         "items": [
-          { "title": "비밀 키", "body": "번들에 들어간 값은 누구나 봄. 비밀 호출은 서버를 거침", "tone": "bad" },
-          { "title": "권한 판단", "body": "메뉴 숨기기는 UI일 뿐. 권한 검사는 서버가 매 요청마다", "tone": "bad" },
-          { "title": "운영 소스맵 공개", "body": "원본 코드가 드러남. 오류 추적 서비스에만 (31장)", "tone": "bad" },
-          { "title": "민감 정보", "body": "URL, localStorage, 로그, 분석 이벤트에 넣지 않음", "tone": "bad" }
-        ] }
+          {
+            "title": "비밀 키",
+            "body": "번들에 들어간 값은 누구나 봄. 비밀 호출은 서버를 거침",
+            "tone": "bad"
+          },
+          {
+            "title": "권한 판단",
+            "body": "메뉴 숨기기는 UI일 뿐. 권한 검사는 서버가 매 요청마다",
+            "tone": "bad"
+          },
+          {
+            "title": "운영 소스맵 공개",
+            "body": "원본 코드가 드러남. 오류 추적 서비스에만 (31장)",
+            "tone": "bad"
+          },
+          {
+            "title": "민감 정보",
+            "body": "URL, localStorage, 로그, 분석 이벤트에 넣지 않음",
+            "tone": "bad"
+          }
+        ]
+      }
     ],
     "s29-7": [
-      { "type": "matrix", "title": "기타 보안 헤더와 설정",
-        "headers": ["설정", "역할"],
+      {
+        "type": "matrix",
+        "title": "기타 보안 헤더와 설정",
+        "headers": [
+          "설정",
+          "역할"
+        ],
         "rows": [
-          ["HTTPS 전면 + HSTS", "항상 HTTPS로만 접속하게 강제"],
-          ["`Referrer-Policy`", "다른 사이트로 넘어갈 때 URL 노출 제한"],
-          ["`Permissions-Policy`", "카메라, 위치 등 기능 사용 제한"],
-          ["`X-Content-Type-Options: nosniff`", "파일 형식을 멋대로 추측해 실행하지 않음"],
-          ["`rel=\"noopener\"`", "새 탭 페이지가 원래 탭을 조작 못 함"]
-        ] }
+          [
+            "HTTPS 전면 + HSTS",
+            "항상 HTTPS로만 접속하게 강제"
+          ],
+          [
+            "`Referrer-Policy`",
+            "다른 사이트로 넘어갈 때 URL 노출 제한"
+          ],
+          [
+            "`Permissions-Policy`",
+            "카메라, 위치 등 기능 사용 제한"
+          ],
+          [
+            "`X-Content-Type-Options: nosniff`",
+            "파일 형식을 멋대로 추측해 실행하지 않음"
+          ],
+          [
+            "`rel=\"noopener\"`",
+            "새 탭 페이지가 원래 탭을 조작 못 함"
+          ],
+          [
+            "COOP",
+            "다른 출처의 창과 서로 참조하지 못하게 분리"
+          ],
+          [
+            "COEP",
+            "허락을 밝히지 않은 다른 출처 자원을 불러오지 않음"
+          ],
+          [
+            "CORP",
+            "이 자원을 누가 끼워 넣어도 되는지 자원 쪽에서 선언"
+          ],
+          [
+            "`X-XSS-Protection`",
+            "쓰지 않음. 설정하지 않거나 `0`"
+          ]
+        ]
+      },
+      {
+        "type": "cards",
+        "title": "HSTS는 되돌리기 어렵다",
+        "items": [
+          {
+            "title": "HTTPS 응답에서만 인정",
+            "body": "첫 방문은 보호되지 않음. preload 목록으로 메움 (1년 이상, `includeSubDomains`, `preload`)"
+          },
+          {
+            "title": "인증서 오류를 못 넘어감",
+            "body": "\"계속 진행\" 버튼이 없음. 인증서 갱신 실패가 곧 접속 불가",
+            "tone": "bad"
+          },
+          {
+            "title": "하위 도메인 전체",
+            "body": "`includeSubDomains`는 HTTPS가 안 되는 하위 도메인까지 막음",
+            "tone": "warn"
+          },
+          {
+            "title": "끄기 어려움",
+            "body": "HTTPS로 `max-age=0`을 받아야 풀림. 못 받은 브라우저는 만료까지 유지"
+          }
+        ]
+      },
+      {
+        "type": "compare",
+        "title": "교차 출처 격리를 켜면 깨지는 것",
+        "cols": [
+          {
+            "title": "COEP: `require-corp`",
+            "points": [
+              "다른 출처 자원은 CORP 헤더나 CORS가 있어야 로드",
+              "이미지는 깨지고 스크립트는 조용히 빠짐",
+              "Network 탭 상태: `(blocked:NotSameOriginAfterDefaultedToSameOriginByCoep)`"
+            ],
+            "tone": "warn"
+          },
+          {
+            "title": "COOP: `same-origin`",
+            "points": [
+              "다른 출처 팝업과 `window.opener`가 끊김",
+              "팝업과 메시지를 주고받는 기능에 영향"
+            ],
+            "tone": "warn"
+          }
+        ],
+        "caption": "`SharedArrayBuffer` 등에 필요합니다. 보고 전용 헤더로 먼저 확인하고, 결과는 `self.crossOriginIsolated`로 봅니다."
+      }
     ],
     "s29-8": [
-      { "type": "flow", "title": "동의 후에 불러오기",
+      {
+        "type": "flow",
+        "title": "동의 후에 불러오기",
         "nodes": [
-          { "label": "페이지 열림", "sub": "추적 스크립트 아직 안 불러옴" },
-          { "label": "사용자 동의", "sub": "GDPR, 개인정보 보호법 등" },
-          { "label": "추적 도구 로드", "tone": "ok" }
+          {
+            "label": "페이지 열림",
+            "sub": "추적 스크립트 아직 안 불러옴"
+          },
+          {
+            "label": "사용자 동의",
+            "sub": "GDPR, 개인정보 보호법 등"
+          },
+          {
+            "label": "추적 도구 로드",
+            "tone": "ok"
+          }
         ],
-        "caption": "오류 로그와 세션 리플레이에서 비밀번호, 카드번호, 주민번호는 마스킹합니다." }
+        "caption": "오류 로그와 세션 리플레이에서 비밀번호, 카드번호, 주민번호는 마스킹합니다."
+      }
     ],
     "practice": [
-      { "type": "timeline", "title": "CSP 도입 3단계",
+      {
+        "type": "timeline",
+        "title": "CSP 도입 3단계",
         "items": [
-          { "t": "1단계", "label": "보고 전용", "sub": "`...-Report-Only` 헤더. 차단 없이 위반만 수집 (2~4주)" },
-          { "t": "2단계", "label": "보고서를 보고 정리", "sub": "스크립트엔 nonce, 출처 추가는 `img-src` 등 다른 지시어에" },
-          { "t": "3단계", "label": "강제 모드", "sub": "헤더를 `Content-Security-Policy`로 바꿔 실제 차단", "tone": "ok" }
+          {
+            "t": "1단계",
+            "label": "보고 전용",
+            "sub": "`...-Report-Only` 헤더. 차단 없이 위반만 수집 (2~4주)"
+          },
+          {
+            "t": "2단계",
+            "label": "보고서를 보고 정리",
+            "sub": "스크립트엔 nonce, 출처 추가는 `img-src` 등 다른 지시어에"
+          },
+          {
+            "t": "3단계",
+            "label": "강제 모드",
+            "sub": "헤더를 `Content-Security-Policy`로 바꿔 실제 차단",
+            "tone": "ok"
+          }
         ],
-        "caption": "`script-src`에 `'unsafe-inline'`을 넣으면 CSP의 핵심 효과가 사라집니다." },
-      { "type": "matrix", "title": "로그인 쿠키 속성이 막는 것",
-        "headers": ["속성", "막는 것"],
-        "rows": [
-          ["`HttpOnly`", "JS가 쿠키를 못 읽음. XSS로 세션 탈취 어려움"],
-          ["`Secure`", "HTTPS에서만 전송"],
-          ["`SameSite=Lax`", "다른 사이트의 POST에 쿠키 안 실림(CSRF). 같은 등록 도메인과 링크 이동 GET엔 실림"],
-          ["`__Host-` 접두사", "하위 도메인이 덮어쓰지 못함"]
-        ] },
-      { "type": "triage", "title": "CORS 오류가 떴을 때",
-        "heads": ["Network 탭에서 본 것", "실제 원인", "할 일"],
-        "rows": [
-          { "symptom": "상태 코드 502, 504", "cause": "서버 장애. 오류 응답에 CORS 헤더가 빠졌을 뿐", "check": "서버 쪽 원인부터", "tone": "bad" },
-          { "symptom": "OPTIONS가 401, 403", "cause": "인증 미들웨어가 사전 요청을 거절", "check": "OPTIONS를 인증 검사보다 앞에서 처리" },
-          { "symptom": "사전 요청이 리다이렉트", "cause": "http→https, 끝의 `/` 보정", "check": "요청 URL을 최종 주소로" },
-          { "symptom": "쿠키와 함께 보내는데 거부", "cause": "`Allow-Origin: *` 또는 credentials 미지정", "check": "정확한 출처 + `credentials: 'include'`" }
+        "caption": "`script-src`에 `'unsafe-inline'`을 넣으면 CSP의 핵심 효과가 사라집니다."
+      },
+      {
+        "type": "matrix",
+        "title": "로그인 쿠키 속성이 막는 것",
+        "headers": [
+          "속성",
+          "막는 것"
         ],
-        "caption": "가장 간단한 해법은 API를 같은 출처의 `/api` 경로로 프록시해 CORS 자체를 없애는 것입니다." },
-      { "type": "cmds", "title": "점검 명령",
+        "rows": [
+          [
+            "`HttpOnly`",
+            "JS가 쿠키를 못 읽음. XSS로 세션 탈취 어려움"
+          ],
+          [
+            "`Secure`",
+            "HTTPS에서만 전송"
+          ],
+          [
+            "`SameSite=Lax`",
+            "다른 사이트의 POST에 쿠키 안 실림(CSRF). 같은 등록 도메인과 링크 이동 GET엔 실림"
+          ],
+          [
+            "`__Host-` 접두사",
+            "하위 도메인이 덮어쓰지 못함"
+          ]
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "CORS 오류가 떴을 때",
+        "heads": [
+          "Network 탭에서 본 것",
+          "실제 원인",
+          "할 일"
+        ],
+        "rows": [
+          {
+            "symptom": "상태 코드 502, 504",
+            "cause": "서버 장애. 오류 응답에 CORS 헤더가 빠졌을 뿐",
+            "check": "서버 쪽 원인부터",
+            "tone": "bad"
+          },
+          {
+            "symptom": "OPTIONS가 401, 403",
+            "cause": "인증 미들웨어가 사전 요청을 거절",
+            "check": "OPTIONS를 인증 검사보다 앞에서 처리"
+          },
+          {
+            "symptom": "사전 요청이 리다이렉트",
+            "cause": "http→https, 끝의 `/` 보정",
+            "check": "요청 URL을 최종 주소로"
+          },
+          {
+            "symptom": "쿠키와 함께 보내는데 거부",
+            "cause": "`Allow-Origin: *` 또는 credentials 미지정",
+            "check": "정확한 출처 + `credentials: 'include'`"
+          },
+          {
+            "symptom": "콘솔에 Mixed Content, 요청이 안 나감",
+            "cause": "HTTPS 페이지의 `http://` 주소. CORS가 아님",
+            "check": "API 주소를 `https://`로"
+          },
+          {
+            "symptom": "코드에서 응답 헤더가 `null`",
+            "cause": "기본 일곱 개 밖의 헤더",
+            "check": "`Access-Control-Expose-Headers`"
+          },
+          {
+            "symptom": "요청마다 OPTIONS",
+            "cause": "사전 요청 캐시 기본 5초",
+            "check": "`Access-Control-Max-Age`"
+          },
+          {
+            "symptom": "일부 사용자만 CORS 오류",
+            "cause": "CDN이 다른 출처용 응답을 캐시",
+            "check": "`Vary: Origin`"
+          }
+        ],
+        "caption": "가장 간단한 해법은 API를 같은 출처의 `/api` 경로로 프록시해 CORS 자체를 없애는 것입니다."
+      },
+      {
+        "type": "cmds",
+        "title": "점검 명령",
         "items": [
-          { "cmd": "openssl dgst -sha384 -binary lib.min.js | openssl base64 -A", "what": "SRI 해시 만들기" },
-          { "cmd": "npm ci", "what": "lock 파일과 정확히 같은 버전만 설치 (CI에서 항상)" },
-          { "cmd": "npm audit --omit=dev", "what": "알려진 취약점 확인" },
-          { "cmd": "npm ls <패키지>", "what": "누가 이 패키지를 끌어왔는지" },
-          { "cmd": "grep -rEn \"sk_live_|AKIA[0-9A-Z]{16}|-----BEGIN (RSA )?PRIVATE KEY\" dist/ && exit 1", "what": "빌드 결과물의 비밀 키 검사. 이미 배포됐다면 키 폐기·재발급" }
-        ] }
+          {
+            "cmd": "openssl dgst -sha384 -binary lib.min.js | openssl base64 -A",
+            "what": "SRI 해시 만들기"
+          },
+          {
+            "cmd": "npm ci",
+            "what": "lock 파일과 정확히 같은 버전만 설치 (CI에서 항상)"
+          },
+          {
+            "cmd": "npm audit --omit=dev",
+            "what": "알려진 취약점 확인"
+          },
+          {
+            "cmd": "npm ls <패키지>",
+            "what": "누가 이 패키지를 끌어왔는지"
+          },
+          {
+            "cmd": "grep -rEn \"sk_live_|AKIA[0-9A-Z]{16}|-----BEGIN (RSA )?PRIVATE KEY\" dist/ && exit 1",
+            "what": "빌드 결과물의 비밀 키 검사. 이미 배포됐다면 키 폐기·재발급"
+          },
+          {
+            "cmd": "grep -rn \"addEventListener('message'\" src/",
+            "what": "`event.origin` 검사가 없는 메시지 리스너 찾기"
+          }
+        ]
+      }
+    ],
+    "s29-9": [
+      {
+        "type": "seq",
+        "title": "postMessage: 양쪽이 상대를 확인한다",
+        "actors": [
+          "우리 페이지",
+          "결제 팝업",
+          "남의 창"
+        ],
+        "steps": [
+          {
+            "from": "우리 페이지",
+            "to": "결제 팝업",
+            "label": "postMessage(요청, 정확한 출처)",
+            "tone": "ok"
+          },
+          {
+            "note": "`*`로 보내면 그 창이 다른 사이트로 이동해 있어도 전달됨",
+            "at": "결제 팝업",
+            "tone": "warn"
+          },
+          {
+            "from": "결제 팝업",
+            "to": "우리 페이지",
+            "label": "결과 메시지"
+          },
+          {
+            "from": "남의 창",
+            "to": "우리 페이지",
+            "label": "위조한 결과 메시지",
+            "tone": "bad",
+            "dashed": true
+          },
+          {
+            "note": "`event.origin`과 `event.source` 확인 → 모양 검증 → 그다음 처리",
+            "at": "우리 페이지",
+            "tone": "ok"
+          }
+        ],
+        "caption": "브라우저는 전달만 하고 검사하지 않습니다. 메시지를 받을 일이 없으면 리스너를 달지 않습니다."
+      },
+      {
+        "type": "triage",
+        "title": "`next` 주소 검사가 뚫리는 방식",
+        "heads": [
+          "넣은 값",
+          "허술한 검사",
+          "결과"
+        ],
+        "rows": [
+          {
+            "symptom": "`https://evil.example`",
+            "cause": "검사 없음",
+            "check": "로그인 뒤 가짜 사이트로 이동",
+            "tone": "bad"
+          },
+          {
+            "symptom": "`https://example.com@evil.example`",
+            "cause": "`https://example.com`으로 시작하는지",
+            "check": "통과. 앞부분은 사용자 정보로 해석됨",
+            "tone": "bad"
+          },
+          {
+            "symptom": "`https://example.com.evil.example`",
+            "cause": "위와 같음",
+            "check": "통과. 다른 호스트",
+            "tone": "bad"
+          },
+          {
+            "symptom": "`//evil.example`",
+            "cause": "`/`로 시작하는지",
+            "check": "통과. 다른 호스트로 해석됨",
+            "tone": "bad"
+          }
+        ],
+        "caption": "문자열을 비교하지 않고 `new URL(next, location.origin)`으로 해석한 뒤 출처를 비교합니다."
+      },
+      {
+        "type": "flow",
+        "title": "오픈 리다이렉트를 막는 순서 (강한 것부터)",
+        "dir": "v",
+        "nodes": [
+          {
+            "label": "목적지를 입력으로 받지 않음",
+            "sub": "코드에 정해 둠",
+            "tone": "ok"
+          },
+          {
+            "label": "주소 대신 번호나 이름",
+            "sub": "서버의 표에서 목적지를 찾음"
+          },
+          {
+            "label": "해석한 뒤 허용 목록과 비교",
+            "sub": "스킴과 호스트를 비교. 앞부분 문자열 비교 금지"
+          },
+          {
+            "label": "중간 안내 페이지",
+            "sub": "바깥 사이트로 나갈 때 목적지를 보여 주고 확인"
+          }
+        ]
+      }
     ]
   }
 }

@@ -9,3 +9,6 @@ data/official/
 
 # Rust WASM 빌드 산출물 (lib/cawiki.wasm은 커밋 — 런타임 무빌드 유지)
 wasm/target/
+
+# 교과서 보강 출처 (사이트에 올리지 않음)
+교과서-출처.txt

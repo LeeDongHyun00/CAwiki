@@ -6,7 +6,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const md = fs.readFileSync(path.join(ROOT, 'ops/data/textbook.md'), 'utf8');
+// OPS_MD / OPS_BOOK: 보강안을 임시 사본에서 시험할 때 쓰는 경로 바꿈 (tools/ops_patch.mjs)
+const md = fs.readFileSync(process.env.OPS_MD || path.join(ROOT, 'ops/data/textbook.md'), 'utf8');
 
 // ---- 시뮬레이터 상황 목록 ----
 const ctx = { window: {} };
@@ -125,6 +126,6 @@ const out = {
   chapters,
   sims: SIMS,
 };
-fs.writeFileSync(path.join(ROOT, 'ops/data/book.json'), JSON.stringify(out));
+fs.writeFileSync(process.env.OPS_BOOK || path.join(ROOT, 'ops/data/book.json'), JSON.stringify(out));
 const missing = SIMS.filter((s) => !s.no).map((s) => s.id);
 console.log(`chapters ${chapters.length}, sections ${chapters.reduce((a, c) => a + c.sections.length, 0)}, sim links ${simNo}, sims ${SIMS.length}${missing.length ? ', unlinked sims: ' + missing.join(',') : ''}`);

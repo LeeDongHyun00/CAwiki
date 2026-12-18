@@ -22,7 +22,9 @@
           { "symptom": "스왑, OOM Killer가 프로세스를 죽임", "cause": "가상 메모리", "check": "`free -h`, `dmesg -T`", "tone": "bad" },
           { "symptom": "Too many open files, 새 연결을 못 받음", "cause": "파일 디스크립터 (열린 것의 번호표)", "check": "`ulimit -n`, `ls /proc/PID/fd`" },
           { "symptom": "연결이 밀리고 응답이 늦어짐", "cause": "소켓과 I/O 모델", "check": "`ss -s`, `ss -ltn`" },
-          { "symptom": "값이 틀리거나(경쟁) 멈춤(교착)", "cause": "스레드와 락", "check": "스레드 덤프", "tone": "warn" }
+          { "symptom": "값이 틀리거나(경쟁) 멈춤(교착). CPU는 한가한데 느림(락 경합)", "cause": "스레드와 락 (2.4, 2.11)", "check": "스레드 덤프, `pidstat -w 1`", "tone": "warn" },
+          { "symptom": "좀비가 쌓임, 고아가 포트를 쥐고 남음, 종료 신호를 못 받음", "cause": "프로세스의 한살이 (2.9, 2.10)", "check": "`ps -eo pid,ppid,stat,cmd`, `pstree -p`", "tone": "warn" },
+          { "symptom": "서버 자원은 남는데 실패하거나 느려짐", "cause": "한도 (FD, 프로세스 수, CPU, 메모리)", "check": "`/proc/PID/limits`, cgroup의 `cpu.stat`, `memory.events`" }
         ]
       },
       {
@@ -83,10 +85,18 @@
         ]
       },
       {
-        "type": "callout",
-        "tone": "warn",
-        "text": "스레드가 너무 많으면 일보다 **컨텍스트 스위칭**에 시간을 더 쓴다.",
-        "sub": "작업을 바꿀 때마다 레지스터 같은 현재 상태를 저장하고 다음 상태를 불러오는 비용이 듭니다."
+        "type": "triage",
+        "title": "상태 글자와 전환 횟수로 읽기",
+        "heads": ["보이는 것", "뜻", "확인"],
+        "rows": [
+          { "symptom": "R 상태가 코어 수보다 많음", "cause": "런 큐에 줄: CPU 포화", "check": "`vmstat 1`의 r 열" },
+          { "symptom": "load average는 높은데 CPU는 한가", "cause": "D 상태(I/O 대기)도 load에 들어감", "check": "`vmstat 1`의 b, wa · `ps`의 STAT D", "tone": "warn" },
+          { "symptom": "자발적 전환(cswch/s) 폭증", "cause": "기다림에 묶임: I/O, 락, 응답", "check": "`pidstat -w 1`", "tone": "accent" },
+          { "symptom": "비자발적 전환(nvcswch/s) 폭증", "cause": "코어보다 실행할 것이 많음: CPU 부족", "check": "`pidstat -w 1`" },
+          { "symptom": "컨테이너만 주기적으로 끊기듯 느림", "cause": "CPU 한도 스로틀링 (주기 기본 100ms)", "check": "`cpu.stat`의 nr_throttled", "tone": "warn" },
+          { "symptom": "Z (defunct)", "cause": "끝났지만 부모가 회수하지 않음 (2.10)", "check": "`ps -eo pid,ppid,stat,cmd`", "tone": "bad" }
+        ],
+        "caption": "S는 이벤트를 기다리는 평소 상태, T는 세워 둔 상태입니다. **컨텍스트 스위칭**은 한 번에 1마이크로초 미만이지만, 스레드가 너무 많으면 일보다 전환에 시간을 더 씁니다."
       }
     ],
     "s2-4": [
@@ -113,11 +123,14 @@
         "type": "cards",
         "title": "해결 도구",
         "items": [
-          { "title": "락 (mutex)", "tone": "ok" },
-          { "title": "세마포어", "tone": "ok" },
-          { "title": "원자적 연산", "tone": "ok" },
-          { "tag": "잘못 쓰면", "title": "데드락", "body": "서로 상대의 락을 기다림. 수백 대 서버 사이(분산 락, 14장)에서도 같음", "tone": "bad" }
-        ]
+          { "tag": "못 얻으면 잠듦", "title": "뮤텍스", "body": "한 번에 한 스레드만. 리눅스에서는 futex: 경합이 없으면 커널을 부르지 않음", "tone": "ok" },
+          { "tag": "못 얻으면 CPU를 돌림", "title": "스핀락", "body": "아주 짧은 구간에만", "tone": "warn" },
+          { "tag": "N개까지", "title": "세마포어", "body": "값 1이면 뮤텍스. 동시 실행 수 제한(풀)", "tone": "ok" },
+          { "tag": "조건이 될 때까지", "title": "조건 변수", "body": "깨어난 뒤 조건을 다시 확인 (`while`)", "tone": "ok" },
+          { "tag": "기다림 없음", "title": "원자적 연산", "body": "값 하나만 바꿀 때", "tone": "ok" },
+          { "tag": "락의 값", "title": "기다림", "body": "줄이 길어지면 락 경합, 서로 기다리면 데드락 (2.11). 서버 사이(분산 락, 14장)에서도 같음", "tone": "bad" }
+        ],
+        "caption": "데드락이 아닌 동시성 버그가 더 많습니다: 락 없이 나뉜 \"확인하고 쓰기\"(원자성 위반), 보장 없는 실행 순서 가정(순서 위반)."
       }
     ],
     "s2-5": [
@@ -136,18 +149,25 @@
         "title": "메모리가 바닥나면: OOM Killer",
         "nodes": [
           { "label": "스왑이 없거나 다 참", "sub": "커널이 더 내줄 메모리가 없음" },
-          { "label": "OOM Killer", "sub": "메모리를 많이 쓰는 프로세스를 고름", "tone": "warn" },
+          { "label": "OOM Killer", "sub": "점수(메모리 사용 비율 + `oom_score_adj`)가 가장 높은 것을 고름", "tone": "warn" },
           { "label": "SIGKILL (9번)", "sub": "프로세스가 잡을 수 없음", "tone": "bad" },
           { "label": "앱 로그엔 아무것도 없음", "sub": "그 사실이 단서. 증거는 커널 쪽에", "tone": "accent" }
         ],
         "caption": "컨테이너는 서버 메모리가 남아도 컨테이너 한도를 넘으면 같은 일이 생깁니다: `OOMKilled`, 종료 코드 137(128 + 9). 재시작마다 톱니 모양으로 오르면 누수를 의심합니다."
       },
       {
-        "type": "cmds",
-        "items": [
-          { "cmd": "dmesg -T | grep -i -E \"out of memory|killed process\"", "what": "커널이 누구를 죽였는지" },
-          { "cmd": "journalctl -u 서비스명 -n 20", "what": "`status=9/KILL`로 끝났는지" }
-        ]
+        "type": "triage",
+        "title": "메모리에서 보이는 것 읽기",
+        "heads": ["보이는 것", "뜻", "확인"],
+        "rows": [
+          { "symptom": "`free`가 0에 가깝고 buff/cache가 큼", "cause": "정상. 남는 메모리를 페이지 캐시로 씀", "check": "`free -h`의 **available**로 판단", "tone": "ok" },
+          { "symptom": "거의 찬 서버에서 지연이 불규칙하게 튐", "cause": "요청한 프로세스가 직접 회수를 기다림", "check": "`/proc/pressure/memory`", "tone": "warn" },
+          { "symptom": "서버 전체가 멈춘 듯 느림", "cause": "스왑을 드나드는 중 (메이저 폴트)", "check": "`vmstat 1`의 si, so · `ps -o maj_flt`", "tone": "bad" },
+          { "symptom": "로그 없이 죽음", "cause": "OOM Killer. 죽은 것이 누수 범인은 아닐 수 있음", "check": "`dmesg -T | grep -i -E \"out of memory|killed process\"` · `journalctl -u 서비스명 -n 20`", "tone": "bad" },
+          { "symptom": "서버 메모리는 남는데 컨테이너만 죽음", "cause": "cgroup `memory.max`에 닿음", "check": "`memory.events`의 oom_kill" },
+          { "symptom": "죽지는 않는데 컨테이너가 느림", "cause": "`memory.high`를 넘어 회수를 당함", "check": "`memory.events`의 high" }
+        ],
+        "caption": "할당 요청은 대개 성공하고(오버커밋), 부족은 실제로 쓰는 순간 OOM Killer로 옵니다."
       }
     ],
     "s2-6": [
@@ -168,6 +188,15 @@
         "tone": "warn",
         "text": "`ulimit -n` 기본값 1024 → 동시 연결 1024개 근처에서 `Too many open files`.",
         "sub": "대규모 서버 튜닝의 첫 단계입니다."
+      },
+      {
+        "type": "compare",
+        "title": "한도는 두 층",
+        "cols": [
+          { "title": "프로세스 하나", "sub": "RLIMIT_NOFILE (`ulimit -n`)", "points": ["닿으면 `EMFILE`: Too many open files", "소프트 한도 ≤ 하드 한도", "fork로 상속, exec에서 유지 → 셸에서 올려도 서비스엔 무효"], "foot": "`/proc/<PID>/limits`", "tone": "warn" },
+          { "title": "서버 전체", "sub": "`fs.file-max`", "points": ["닿으면 `ENFILE`: Too many open files in system", "커널 로그: VFS: file-max limit reached"], "foot": "`/proc/sys/fs/file-nr`" }
+        ],
+        "caption": "`accept()`도 FD가 필요합니다. 한도에 닿은 서버는 살아 있고 포트도 열려 있는데 새 연결만 받지 못합니다."
       }
     ],
     "s2-7": [
@@ -231,7 +260,98 @@
         "cols": [
           { "title": "SIGTERM", "sub": "kill -15", "points": ["처리 중인 요청을 마치고 종료", "**Graceful Shutdown** 구현 대상 (16장)"], "tone": "ok" },
           { "title": "SIGKILL", "sub": "kill -9", "points": ["프로세스가 잡을 수 없음", "정리 없이 즉시 죽음"], "tone": "bad" },
-          { "title": "systemd", "points": ["부팅 시 자동 실행", "죽으면 재시작"] }
+          { "title": "systemd", "points": ["부팅 시 자동 실행", "죽으면 재시작", "멈출 때: SIGTERM → `TimeoutStopSec` → SIGKILL, cgroup 전체"] }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "자주 만나는 시그널",
+        "headers": ["시그널", "번호", "기본 동작", "언제"],
+        "rows": [
+          ["SIGTERM", "15", "종료", "정리하고 끝내라. 배포가 보내는 것"],
+          ["SIGKILL", "9", "종료", "잡을 수 없음. 종료 코드 137"],
+          ["SIGINT", "2", "종료", "Ctrl+C"],
+          ["SIGHUP", "1", "종료", "터미널 끊김 · 데몬에서는 설정 다시 읽기"],
+          ["SIGQUIT", "3", "종료 + 코어", "JVM은 스레드 덤프 출력"],
+          ["SIGCHLD", "17", "무시", "자식이 끝났음을 부모에게 (2.10)"],
+          ["SIGPIPE", "13", "종료", "읽는 쪽이 사라진 파이프에 씀"],
+          ["SIGSEGV", "11", "종료 + 코어", "잘못된 메모리 접근"]
+        ],
+        "caption": "시그널로 죽으면 종료 코드는 **128 + 번호**: 137 = SIGKILL, 143 = SIGTERM, 139 = SIGSEGV."
+      }
+    ],
+    "s2-10": [
+      {
+        "type": "seq",
+        "title": "프로세스의 한살이",
+        "actors": ["부모", "커널", "자식"],
+        "steps": [
+          { "from": "부모", "to": "커널", "label": "fork(): 나를 복제" },
+          { "from": "커널", "to": "자식", "label": "자식 생성 (FD, 한도, 환경 상속)" },
+          { "from": "자식", "to": "자식", "label": "exec(): 같은 PID에서 프로그램 교체" },
+          { "from": "자식", "to": "커널", "label": "exit(코드): 0은 성공" },
+          { "note": "좀비: 끝났지만 아직 회수 안 됨", "at": "자식", "tone": "warn" },
+          { "from": "커널", "to": "부모", "label": "SIGCHLD", "dashed": true },
+          { "from": "부모", "to": "커널", "label": "wait(): 종료 상태를 받아 감 (회수)", "tone": "accent" },
+          { "note": "프로세스 테이블에서 사라짐", "at": "커널", "tone": "ok" }
+        ],
+        "caption": "셸이 명령을 실행하는 방식이 이것입니다: fork → exec → wait. 족보는 `pstree -p`로 봅니다."
+      },
+      {
+        "type": "compare",
+        "title": "좀비와 고아",
+        "cols": [
+          { "title": "좀비 (Z, defunct)", "sub": "자식이 끝났는데 부모가 wait 하지 않음", "points": ["쥔 것은 프로세스 테이블 한 칸뿐", "쌓이면 PID·프로세스 수 한도를 채워 fork 실패", "이미 죽어서 `kill -9`가 듣지 않음", "부모를 고치거나 부모를 끝냄 → PID 1이 회수"], "foot": "`ps -eo pid,ppid,stat,cmd` · `top`의 zombie", "tone": "bad" },
+          { "title": "고아", "sub": "부모가 자식보다 먼저 끝남", "points": ["가장 가까운 subreaper, 없으면 **PID 1**이 입양", "그 자체는 고장이 아님 (데몬이 이 방식)", "의도하지 않은 고아는 포트·파일 락·DB 연결을 쥐고 남음", "주 프로세스가 아니라 묶음(cgroup, 그룹) 전체를 끝냄"], "foot": "PPID가 1 · `pstree -s -p <PID>`", "tone": "warn" }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "컨테이너의 PID 1",
+        "heads": ["규칙", "결과", "대처"],
+        "rows": [
+          { "symptom": "핸들러 없는 시그널은 PID 1에 전달되지 않음", "cause": "SIGTERM 무시 → 유예 시간(도커 10초, 쿠버네티스 30초) 뒤 SIGKILL, 종료 코드 137", "check": "SIGTERM 핸들러 구현, 또는 `docker run --init`", "tone": "bad" },
+          { "symptom": "컨테이너 안의 고아는 컨테이너의 PID 1이 입양", "cause": "앱이 wait 하지 않으면 좀비가 쌓임", "check": "`--init`: init이 회수", "tone": "warn" },
+          { "symptom": "PID 1이 끝나면 나머지는 전부 SIGKILL", "cause": "자식은 정리할 기회가 없음", "check": "자식에게 종료를 전달하고 기다린 뒤 끝냄" },
+          { "symptom": "셸 형식 ENTRYPOINT", "cause": "PID 1이 `/bin/sh -c`, 앱은 SIGTERM을 못 받음", "check": "exec 형식 `[\"명령\", \"인자\"]` 또는 `exec 명령`", "tone": "warn" }
+        ]
+      }
+    ],
+    "s2-11": [
+      {
+        "type": "triage",
+        "title": "자원은 한가한데 느릴 때: 줄을 찾는다",
+        "heads": ["보이는 것", "원인", "확인"],
+        "rows": [
+          { "symptom": "요청이 늘면 지연이 급증, CPU는 안 오름. 스레드를 늘려도 처리량 그대로", "cause": "락 경합: 쥔 채 느린 일을 하거나 전역 락 하나", "check": "`pidstat -w -t -p <PID> 1` · 스레드 덤프의 BLOCKED", "tone": "warn" },
+          { "symptom": "CPU 0%, 특정 요청이 영원히 안 끝남. 재시작하면 한동안 괜찮음", "cause": "교착 (데드락)", "check": "`jcmd <PID> Thread.print`: 교착을 찾아 줌", "tone": "bad" },
+          { "symptom": "CPU는 쓰는데 일이 끝나지 않음", "cause": "라이브락: 같은 박자로 양보와 재시도", "check": "재시도에 무작위 지연" },
+          { "symptom": "대부분 빠른데 소수만 터무니없이 느림", "cause": "기아: 줄을 세우지 않는 락", "check": "꼬리 지연" },
+          { "symptom": "DB도 앱 CPU도 한가한데 전부 느림", "cause": "커넥션 풀·스레드 풀 앞의 줄", "check": "풀의 사용 중인 수와 기다리는 수", "tone": "accent" }
+        ],
+        "caption": "`top`의 CPU 사용률은 실행 중인 시간만 보여 줍니다. 기다리는 시간(I/O, 락, 타이머, 스왑)은 CPU 밖에 있습니다."
+      },
+      {
+        "type": "matrix",
+        "title": "교착의 네 조건: 하나만 깨도 생기지 않는다",
+        "headers": ["조건", "뜻", "깨는 방법"],
+        "rows": [
+          ["상호 배제", "한 번에 하나만 쥠", "원자적 연산으로 바꿈"],
+          ["점유 대기", "쥔 채 다른 것을 기다림", "필요한 락을 한꺼번에"],
+          ["비선점", "남이 빼앗을 수 없음", "`trylock`, 타임아웃, 못 얻으면 풀고 처음부터"],
+          ["순환 대기", "서로가 쥔 것을 기다림", "**락을 얻는 순서를 통일**"]
+        ],
+        "caption": "가장 실용적인 예방은 락 순서입니다. 데이터베이스는 막지 않고 감지해서 한쪽을 실패시키므로 멈춤이 아니라 오류로 나타납니다(10장)."
+      },
+      {
+        "type": "layers",
+        "title": "락은 스레드 사이에만 있지 않다",
+        "items": [
+          { "tag": "프로세스 안", "label": "뮤텍스, 모니터, 런타임의 전역 락", "sub": "우선순위 역전: 낮은 우선순위가 쥔 락 때문에 급한 쪽이 기다림 → 우선순위 상속" },
+          { "tag": "프로세스 사이", "label": "파일 락 (`flock`)", "sub": "권고 락. 지키지 않는 프로그램은 막지 못함" },
+          { "tag": "데이터베이스", "label": "행 락, 테이블 락, 오래 열린 트랜잭션", "sub": "10장" },
+          { "tag": "서버 사이", "label": "분산 락", "sub": "임대 시간, 펜싱 토큰 · 14장" },
+          { "tag": "락처럼 줄 서는 것", "label": "커넥션 풀, 스레드 풀, 동시 실행 제한", "sub": "실무에서 가장 흔함 · 8, 10, 20장", "tone": "accent" }
         ]
       }
     ],
@@ -245,7 +365,11 @@
           { "symptom": "접속자가 늘자 Too many open files", "cause": "소켓도 FD. 기본 한도 1,024가 참. 계속 늘기만 하면 누수", "check": "`grep 'open files' /proc/<PID>/limits`, `ls /proc/<PID>/fd | wc -l` → `LimitNOFILE=65535`", "tone": "warn" },
           { "symptom": "배포할 때마다 일부 요청 실패", "cause": "처리 중인 요청을 끝내지 않고 죽음", "check": "Graceful Shutdown 구현" },
           { "symptom": "이벤트 루프 서버가 통째로 멈춤", "cause": "큰 JSON 파싱, 동기 파일 읽기, 무거운 정규식", "check": "이벤트 루프 지연 지표 → 워커 스레드나 작업 큐(13장)", "tone": "bad" },
-          { "symptom": "재고 같은 값이 틀어짐", "cause": "읽고-수정-쓰기 경쟁", "check": "락, 여러 서버면 `UPDATE ... SET qty = qty - 1 WHERE ... AND qty > 0`" }
+          { "symptom": "재고 같은 값이 틀어짐", "cause": "읽고-수정-쓰기 경쟁", "check": "락, 여러 서버면 `UPDATE ... SET qty = qty - 1 WHERE ... AND qty > 0`" },
+          { "symptom": "CPU·메모리·디스크가 한가한데 느림", "cause": "줄을 서 있음: I/O 대기(D), 락 경합, 풀 고갈, CPU 한도", "check": "`vmstat 1`, `pidstat -w -t -p <PID> 1`, `top -H`, 스레드 덤프", "tone": "accent" },
+          { "symptom": "좀비 수백 개, fork 실패", "cause": "부모가 wait 하지 않음", "check": "좀비의 PPID를 찾아 부모를 재시작, 컨테이너면 `--init`", "tone": "bad" },
+          { "symptom": "재시작했는데 포트가 여전히 사용 중", "cause": "고아가 물려받은 리슨 소켓을 쥐고 있음", "check": "`ss -tnlp` → PPID가 1인지 → 자식까지 끝내도록 수정", "tone": "warn" },
+          { "symptom": "컨테이너 종료에 항상 10초(30초), 코드 137", "cause": "PID 1이 SIGTERM을 못 받거나 무시", "check": "PID 1이 앱인지 `sh -c`인지 → exec 형식, SIGTERM 핸들러", "tone": "warn" }
         ]
       },
       {

@@ -3,149 +3,730 @@
   "hook": "브라우저 쪽 지도를 새 버전으로 바꾸는 길. 이미 열린 옛 탭은 우리가 재시작할 수 없다.",
   "sections": {
     "inmap": [
-      { "type": "timeline", "title": "배포 전, 배포, 배포 후 (30.1)",
+      {
+        "type": "timeline",
+        "title": "배포 전, 배포, 배포 후 (30.1)",
         "items": [
-          { "t": "배포 전", "label": "index.html → *.aaa.js", "sub": "main.aaa.js, cart.aaa.js. 사용자 A의 탭이 main.aaa.js 실행 중" },
-          { "t": "배포", "label": "새 파일 먼저, HTML은 마지막", "sub": "→ main.bbb.js, cart.bbb.js. 옛 aaa 파일은 지우지 않음", "tone": "accent" },
-          { "t": "배포 후", "label": "A의 옛 탭이 cart.aaa.js 요청", "sub": "버전 스큐 (30.2)" }
-        ] },
-      { "type": "branch", "title": "옛 탭이 옛 파일을 요청하면 (30.2)",
-        "from": { "label": "옛 탭 → cart.aaa.js" },
+          {
+            "t": "배포 전",
+            "label": "index.html → *.aaa.js",
+            "sub": "main.aaa.js, cart.aaa.js. 사용자 A의 탭이 main.aaa.js 실행 중"
+          },
+          {
+            "t": "배포",
+            "label": "새 파일 먼저, HTML은 마지막",
+            "sub": "→ main.bbb.js, cart.bbb.js. 옛 aaa 파일은 지우지 않음",
+            "tone": "accent"
+          },
+          {
+            "t": "배포 후",
+            "label": "A의 옛 탭이 cart.aaa.js 요청",
+            "sub": "버전 스큐 (30.2)"
+          }
+        ]
+      },
+      {
+        "type": "branch",
+        "title": "옛 탭이 옛 파일을 요청하면 (30.2)",
+        "from": {
+          "label": "옛 탭 → cart.aaa.js"
+        },
         "to": [
-          { "label": "남아 있으면", "sub": "정상", "tone": "ok" },
-          { "label": "지웠으면", "sub": "404 → 흰 화면", "tone": "bad" }
+          {
+            "label": "남아 있으면",
+            "sub": "정상",
+            "tone": "ok"
+          },
+          {
+            "label": "지웠으면",
+            "sub": "404 → 흰 화면",
+            "tone": "bad"
+          }
         ],
-        "caption": "옛 탭이 새 API를 호출해도, API가 옛 형식을 받아 주면 정상입니다." },
-      { "type": "flow", "title": "조금씩 내보내기",
+        "caption": "옛 탭이 새 API를 호출해도, API가 옛 형식을 받아 주면 정상입니다."
+      },
+      {
+        "type": "flow",
+        "title": "조금씩 내보내기",
         "nodes": [
-          { "label": "프리뷰 환경", "sub": "30.3" },
-          { "label": "피처 플래그", "sub": "30.4" },
-          { "label": "일부 사용자만", "sub": "30.5, 30.6" }
+          {
+            "label": "프리뷰 환경",
+            "sub": "30.3"
+          },
+          {
+            "label": "피처 플래그",
+            "sub": "30.4"
+          },
+          {
+            "label": "일부 사용자만",
+            "sub": "30.5, 30.6"
+          }
         ],
-        "caption": "모바일 앱은 심사가 있고 옛 버전이 몇 달씩 남습니다(30.7)." },
-      { "type": "triage", "title": "부품별 고장과 확인",
-        "heads": ["잘못되면 보이는 것", "부품", "확인"],
+        "caption": "모바일 앱은 심사가 있고 옛 버전이 몇 달씩 남습니다(30.7)."
+      },
+      {
+        "type": "triage",
+        "title": "부품별 고장과 확인",
+        "heads": [
+          "잘못되면 보이는 것",
+          "부품",
+          "확인"
+        ],
         "rows": [
-          { "symptom": "배포 직후 조각 파일 404, 흰 화면", "cause": "불변 배포 (30.1)", "check": "옛 해시 파일의 응답 코드", "tone": "bad" },
-          { "symptom": "열어 둔 탭에서만 API 오류", "cause": "버전 스큐 대비 (30.2)", "check": "클라이언트 버전별 오류율" },
-          { "symptom": "켜자마자 오류, 끄면 회복", "cause": "피처 플래그 (30.4)", "check": "플래그 변경 기록" },
-          { "symptom": "일부 사용자만 문제", "cause": "점진적 배포 (30.6)", "check": "배포 비율과 버전별 지표" },
-          { "symptom": "되돌렸는데 캐시된 HTML이 남음", "cause": "롤백 (30.1)", "check": "HTML의 캐시 헤더" }
-        ] },
-      { "type": "callout", "tone": "accent",
+          {
+            "symptom": "배포 직후 조각 파일 404, 흰 화면",
+            "cause": "불변 배포 (30.1)",
+            "check": "옛 해시 파일의 응답 코드",
+            "tone": "bad"
+          },
+          {
+            "symptom": "열어 둔 탭에서만 API 오류",
+            "cause": "버전 스큐 대비 (30.2)",
+            "check": "클라이언트 버전별 오류율"
+          },
+          {
+            "symptom": "켜자마자 오류, 끄면 회복",
+            "cause": "피처 플래그 (30.4)",
+            "check": "플래그 변경 기록"
+          },
+          {
+            "symptom": "일부 사용자만 문제",
+            "cause": "점진적 배포 (30.6)",
+            "check": "배포 비율과 버전별 지표"
+          },
+          {
+            "symptom": "되돌렸는데 캐시된 HTML이 남음",
+            "cause": "롤백 (30.1)",
+            "check": "HTML의 캐시 헤더"
+          },
+          {
+            "symptom": "한 곳을 비워도 옛 사본이 나옴",
+            "cause": "캐시 계층 (30.1)",
+            "check": "계층별 응답 헤더와 무효화 기록"
+          },
+          {
+            "symptom": "늦게 끝난 옛 빌드가 새 HTML을 덮어씀",
+            "cause": "배포 직렬화 (30.1)",
+            "check": "배포 실행 기록의 시작·종료 순서"
+          },
+          {
+            "symptom": "새 탭이 로딩에서 멈춤, 롤백 뒤 저장소를 못 엶",
+            "cause": "브라우저 저장소 (30.2)",
+            "check": "콘솔의 `blocked`, `VersionError`",
+            "tone": "bad"
+          },
+          {
+            "symptom": "새로고침해도 옛 화면",
+            "cause": "서비스 워커 갱신 (30.8)",
+            "check": "개발자 도구의 대기 중(waiting) 워커"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "accent",
         "text": "배포하는 순간에도 옛 버전의 화면은 사용자 앞에 열려 있습니다.",
-        "sub": "옛 파일과 옛 API 형식을 한동안 살려 둡니다." }
+        "sub": "옛 파일과 옛 API 형식을 한동안 살려 둡니다."
+      }
     ],
     "s30-1": [
-      { "type": "flow", "title": "불변 배포의 순서",
+      {
+        "type": "flow",
+        "title": "불변 배포의 순서",
         "nodes": [
-          { "label": "빌드", "sub": "해시가 붙은 새 파일 (26장)" },
-          { "label": "자산을 추가로 업로드", "sub": "기존 파일은 덮어쓰지도 지우지도 않음", "tone": "accent" },
-          { "label": "HTML을 마지막에 교체", "sub": "진입점이 새 파일을 가리킴 = 배포" }
+          {
+            "label": "빌드",
+            "sub": "해시가 붙은 새 파일 (26장)"
+          },
+          {
+            "label": "자산을 추가로 업로드",
+            "sub": "기존 파일은 덮어쓰지도 지우지도 않음",
+            "tone": "accent"
+          },
+          {
+            "label": "HTML을 마지막에 교체",
+            "sub": "진입점이 새 파일을 가리킴 = 배포"
+          }
         ],
-        "caption": "순서를 뒤집으면 HTML이 아직 없는 파일을 가리키는 순간이 생깁니다. 롤백은 HTML을 이전 버전으로 되돌리는 것이라 몇 초면 끝납니다." }
+        "caption": "순서를 뒤집으면 HTML이 아직 없는 파일을 가리키는 순간이 생깁니다. 롤백은 HTML을 이전 버전으로 되돌리는 것이라 몇 초면 끝납니다."
+      },
+      {
+        "type": "matrix",
+        "title": "캐시 계층마다 되돌리는 방법이 다르다",
+        "headers": [
+          "계층",
+          "누가 지울 수 있나",
+          "배포 때의 규칙"
+        ],
+        "rows": [
+          [
+            "실행 중인 탭(메모리)",
+            "사용자만(새로고침)",
+            "새 버전을 감지해 안내 (30.2)"
+          ],
+          [
+            "뒤로 가기 캐시(bfcache)",
+            "브라우저",
+            "복원될 때 버전 재확인 (30.2)"
+          ],
+          [
+            "서비스 워커의 캐시",
+            "워커 코드",
+            "갱신 수명 주기를 설계 (30.8)"
+          ],
+          [
+            "브라우저 HTTP 캐시",
+            "사용자만. 서버는 못 지움",
+            "긴 `max-age`는 해시 이름 파일에만"
+          ],
+          [
+            "CDN",
+            "우리(무효화 API)",
+            "HTML만 무효화. 오류 응답도 캐시됨"
+          ]
+        ],
+        "caption": "`no-cache`는 저장하되 매번 확인, `no-store`는 저장 금지입니다. `Cache-Control`을 생략하면 휴리스틱 캐싱으로 얼마간 재사용될 수 있습니다."
+      },
+      {
+        "type": "seq",
+        "title": "배포가 겹치면: 늦게 끝난 옛 빌드가 덮어쓴다",
+        "actors": [
+          "배포 A(옛)",
+          "배포 B(새)",
+          "index.html"
+        ],
+        "steps": [
+          {
+            "from": "배포 A(옛)",
+            "to": "배포 A(옛)",
+            "label": "빌드 시작 (오래 걸림)"
+          },
+          {
+            "from": "배포 B(새)",
+            "to": "index.html",
+            "label": "새 HTML로 교체",
+            "tone": "ok"
+          },
+          {
+            "from": "배포 A(옛)",
+            "to": "index.html",
+            "label": "뒤늦게 옛 HTML로 덮어씀",
+            "tone": "bad"
+          },
+          {
+            "note": "배포는 성공인데 운영은 옛 버전",
+            "at": "index.html",
+            "tone": "bad"
+          },
+          {
+            "note": "배포 단계에 잠금: 한 번에 하나만 (`concurrency` 그룹)",
+            "at": "배포 B(새)",
+            "tone": "ok"
+          }
+        ],
+        "caption": "CloudFront는 원본의 404도 기본 10초 동안 캐시합니다. 자산보다 HTML을 먼저 바꾸면 그동안 404가 계속 나갑니다."
+      }
     ],
     "s30-2": [
-      { "type": "triage", "title": "탭을 며칠씩 열어 둘 때",
-        "heads": ["증상", "원인", "대응"],
+      {
+        "type": "triage",
+        "title": "탭을 며칠씩 열어 둘 때",
+        "heads": [
+          "증상",
+          "원인",
+          "대응"
+        ],
         "rows": [
-          { "symptom": "페이지 이동 시 청크 로드 실패", "cause": "옛 버전이 요청한 파일이 삭제됨", "check": "옛 자산 일정 기간 보존, 실패 시 새로고침 유도", "tone": "bad" },
-          { "symptom": "API 호출 오류", "cause": "새 서버가 옛 요청 형식을 이해 못 함", "check": "하위 호환 변경 (추가는 안전, 삭제·이름 변경은 위험)" },
-          { "symptom": "옛 화면이 계속 보임", "cause": "HTML이나 서비스 워커가 캐시됨", "check": "HTML은 재검증, 새 버전 감지 시 갱신 안내" }
-        ] },
-      { "type": "seq", "title": "함정: SPA 폴백이 404를 가린다",
-        "actors": ["옛 탭", "CDN/서버"],
+          {
+            "symptom": "페이지 이동 시 청크 로드 실패",
+            "cause": "옛 버전이 요청한 파일이 삭제됨",
+            "check": "옛 자산 일정 기간 보존, 실패 시 새로고침 유도",
+            "tone": "bad"
+          },
+          {
+            "symptom": "API 호출 오류",
+            "cause": "새 서버가 옛 요청 형식을 이해 못 함",
+            "check": "하위 호환 변경 (추가는 안전, 삭제·이름 변경은 위험)"
+          },
+          {
+            "symptom": "옛 화면이 계속 보임",
+            "cause": "HTML이나 서비스 워커가 캐시됨",
+            "check": "HTML은 재검증, 새 버전 감지 시 갱신 안내"
+          },
+          {
+            "symptom": "뒤로 가기·며칠 만에 돌아온 탭이 옛 버전",
+            "cause": "bfcache 복원, 얼려진 탭은 타이머가 멈춤",
+            "check": "`pageshow`의 `persisted`와 `visibilitychange`에서 버전 확인"
+          },
+          {
+            "symptom": "새 탭이 오류 없이 로딩에서 멈춤",
+            "cause": "옛 탭이 IndexedDB 연결을 쥐고 있어 업그레이드가 대기 (`blocked`)",
+            "check": "옛 코드의 `onversionchange`에서 `db.close()`",
+            "tone": "bad"
+          },
+          {
+            "symptom": "롤백 뒤 저장소를 열지 못함",
+            "cause": "기기에 저장된 DB 버전이 옛 코드보다 높음 (`VersionError`)",
+            "check": "저장소에도 확장 후 축소. 안 되면 고쳐서 앞으로",
+            "tone": "bad"
+          }
+        ]
+      },
+      {
+        "type": "seq",
+        "title": "함정: SPA 폴백이 404를 가린다",
+        "actors": [
+          "옛 탭",
+          "CDN/서버"
+        ],
         "steps": [
-          { "from": "옛 탭", "to": "CDN/서버", "label": "지워진 조각 파일 요청" },
-          { "from": "CDN/서버", "to": "옛 탭", "label": "200 + index.html 본문", "tone": "bad", "dashed": true },
-          { "note": "로그엔 404 없음. 콘솔엔 MIME type \"text/html\" 오류", "at": "옛 탭", "tone": "bad" },
-          { "note": "`curl -sI`로 Content-Type 확인. 폴백은 페이지 경로에만", "at": "CDN/서버", "tone": "ok" }
-        ] },
-      { "type": "callout",
+          {
+            "from": "옛 탭",
+            "to": "CDN/서버",
+            "label": "지워진 조각 파일 요청"
+          },
+          {
+            "from": "CDN/서버",
+            "to": "옛 탭",
+            "label": "200 + index.html 본문",
+            "tone": "bad",
+            "dashed": true
+          },
+          {
+            "note": "로그엔 404 없음. 콘솔엔 MIME type \"text/html\" 오류",
+            "at": "옛 탭",
+            "tone": "bad"
+          },
+          {
+            "note": "`curl -sI`로 Content-Type 확인. 폴백은 페이지 경로에만",
+            "at": "CDN/서버",
+            "tone": "ok"
+          }
+        ]
+      },
+      {
+        "type": "callout",
         "text": "**확장 후 축소**: 새 필드를 먼저 추가하고, 옛 클라이언트가 충분히 사라진 뒤에 옛 필드를 제거합니다.",
-        "sub": "SSR 롤링 배포의 스큐는 자산을 객체 스토리지에 먼저 올리고 CDN이 그곳에서 서빙하게 해서 풉니다." }
+        "sub": "SSR 롤링 배포의 스큐는 자산을 객체 스토리지에 먼저 올리고 CDN이 그곳에서 서빙하게 해서 풉니다."
+      }
     ],
     "s30-3": [
-      { "type": "flow", "title": "PR마다 도는 일",
+      {
+        "type": "flow",
+        "title": "PR마다 도는 일",
         "nodes": [
-          { "label": "PR 열림" },
-          { "label": "CI 검사", "sub": "타입, 린트, 테스트, 빌드, 번들 크기, 성능, 접근성" },
-          { "label": "프리뷰 배포", "sub": "고유 URL. 디자이너, 기획자, QA가 눌러 봄", "tone": "accent" },
-          { "label": "병합" }
+          {
+            "label": "PR 열림"
+          },
+          {
+            "label": "CI 검사",
+            "sub": "타입, 린트, 테스트, 빌드, 번들 크기, 성능, 접근성"
+          },
+          {
+            "label": "프리뷰 배포",
+            "sub": "고유 URL. 디자이너, 기획자, QA가 눌러 봄",
+            "tone": "accent"
+          },
+          {
+            "label": "병합"
+          }
         ],
-        "caption": "CI가 30분 걸리면 큰 PR이 생기고, 큰 PR은 사고를 만듭니다. 빌드 캐시와 영향 범위 분석으로 시간을 관리합니다." }
+        "caption": "CI가 30분 걸리면 큰 PR이 생기고, 큰 PR은 사고를 만듭니다. 빌드 캐시와 영향 범위 분석으로 시간을 관리합니다."
+      }
     ],
     "s30-4": [
-      { "type": "compare", "title": "배포와 공개를 분리",
+      {
+        "type": "compare",
+        "title": "배포와 공개를 분리",
         "cols": [
-          { "title": "얻는 것", "points": ["미완성 기능도 메인에 계속 병합", "직원 → 1% → 특정 국가로 점진 공개", "배포 없이 끄기 (킬 스위치)"], "tone": "ok" },
-          { "title": "주의점", "points": ["플래그 값을 늦게 받아 깜빡임 (SSR에서 미리 결정)", "안 지운 플래그가 부채로 쌓임", "플래그 조합의 테스트 폭발"], "tone": "warn" }
-        ] }
+          {
+            "title": "얻는 것",
+            "points": [
+              "미완성 기능도 메인에 계속 병합",
+              "직원 → 1% → 특정 국가로 점진 공개",
+              "배포 없이 끄기 (킬 스위치)"
+            ],
+            "tone": "ok"
+          },
+          {
+            "title": "주의점",
+            "points": [
+              "플래그 값을 늦게 받아 깜빡임 (SSR에서 미리 결정)",
+              "안 지운 플래그가 부채로 쌓임",
+              "플래그 조합의 테스트 폭발"
+            ],
+            "tone": "warn"
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "플래그의 네 종류",
+        "headers": [
+          "종류",
+          "용도",
+          "수명",
+          "누가 언제 바꾸나"
+        ],
+        "rows": [
+          [
+            "릴리스",
+            "미완성 기능을 숨기고 병합",
+            "짧음(보통 한두 주)",
+            "개발팀이 출시 때 한 번"
+          ],
+          [
+            "실험",
+            "A/B 테스트 (30.5)",
+            "몇 시간~몇 주",
+            "요청마다 사용자에 따라"
+          ],
+          [
+            "운영",
+            "킬 스위치",
+            "대체로 짧음, 일부는 오래",
+            "운영자가 장애 중에 즉시"
+          ],
+          [
+            "권한",
+            "유료 기능, 베타 사용자",
+            "김(몇 년)",
+            "요청마다 권한에 따라"
+          ]
+        ],
+        "caption": "만들 때 제거 작업과 만료일을 함께 등록합니다. 운영에 나갈 설정과, 켜려는 플래그를 모두 끈 설정을 반드시 테스트합니다."
+      }
     ],
     "s30-5": [
-      { "type": "cards", "title": "A/B 테스트의 규칙",
+      {
+        "type": "cards",
+        "title": "A/B 테스트의 규칙",
         "items": [
-          { "title": "고정 배정", "body": "사용자 ID 해시로, 같은 사용자는 항상 같은 버전" },
-          { "title": "서버나 엣지에서 분기", "body": "클라이언트 바꿔치기는 깜빡임과 성능 저하" },
-          { "title": "캐시 키에 실험 그룹", "body": "빠뜨리면 모두가 한 버전만 봄", "tone": "bad" },
-          { "title": "표본과 기간을 미리", "body": "좋아 보일 때 일찍 멈추지 않음", "tone": "warn" }
-        ] }
+          {
+            "title": "고정 배정",
+            "body": "사용자 ID 해시로, 같은 사용자는 항상 같은 버전"
+          },
+          {
+            "title": "서버나 엣지에서 분기",
+            "body": "클라이언트 바꿔치기는 깜빡임과 성능 저하"
+          },
+          {
+            "title": "캐시 키에 실험 그룹",
+            "body": "빠뜨리면 모두가 한 버전만 봄",
+            "tone": "bad"
+          },
+          {
+            "title": "표본과 기간을 미리",
+            "body": "좋아 보일 때 일찍 멈추지 않음",
+            "tone": "warn"
+          }
+        ]
+      }
     ],
     "s30-6": [
-      { "type": "flow", "title": "카나리",
+      {
+        "type": "flow",
+        "title": "카나리",
         "nodes": [
-          { "label": "일부만 새 HTML", "sub": "CDN이나 엣지에서" },
-          { "label": "이전 버전과 비교", "sub": "오류율, Web Vitals. 릴리스 버전 태그 필요 (31장)" },
-          { "label": "넓힘", "tone": "ok" }
-        ] },
-      { "type": "callout", "tone": "warn",
+          {
+            "label": "일부만 새 HTML",
+            "sub": "CDN이나 엣지에서"
+          },
+          {
+            "label": "이전 버전과 비교",
+            "sub": "오류율, Web Vitals. 릴리스 버전 태그 필요 (31장)"
+          },
+          {
+            "label": "넓힘",
+            "tone": "ok"
+          }
+        ]
+      },
+      {
+        "type": "cards",
+        "title": "카나리를 판정에 쓰려면",
+        "items": [
+          {
+            "title": "같은 시각의 대조군과 비교",
+            "body": "배포 전후 비교는 시간대 변화가 섞임",
+            "tone": "accent"
+          },
+          {
+            "title": "대표하는 크기와 기간",
+            "body": "새벽의 1%는 한낮의 부하를 못 보여 줌"
+          },
+          {
+            "title": "지표는 열 개 남짓 이내",
+            "body": "오류 없는 세션, 핵심 흐름 완료율, 조각 로드 실패율, LCP, INP"
+          },
+          {
+            "title": "한 번에 하나만",
+            "body": "겹치면 어느 변경 탓인지 가릴 수 없음"
+          },
+          {
+            "title": "사용자를 한쪽에 고정",
+            "body": "오가면 스스로 버전 스큐. 캐시 키에도 구분",
+            "tone": "warn"
+          },
+          {
+            "title": "오류 예산",
+            "body": "소모는 노출된 트래픽 비율만큼 (19장)"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
         "text": "자동 롤백 조건을 정해 둡니다.",
-        "sub": "예: 새 버전의 JS 오류율이 기존의 두 배를 넘으면 되돌림." }
+        "sub": "예: 새 버전의 JS 오류율이 기존의 두 배를 넘으면 되돌림."
+      }
     ],
     "s30-7": [
-      { "type": "compare", "title": "웹과 네이티브 앱",
+      {
+        "type": "compare",
+        "title": "웹과 네이티브 앱",
         "cols": [
-          { "title": "웹", "points": ["배포 즉시 반영"] },
-          { "title": "네이티브 앱", "points": ["스토어 심사 + 사용자 업데이트", "옛 버전이 몇 달, 몇 년 남음 → API 하위 호환 필수"], "tone": "warn" }
-        ] },
-      { "type": "cards",
+          {
+            "title": "웹",
+            "points": [
+              "배포 즉시 반영"
+            ]
+          },
+          {
+            "title": "네이티브 앱",
+            "points": [
+              "스토어 심사 + 사용자 업데이트",
+              "옛 버전이 몇 달, 몇 년 남음 → API 하위 호환 필수"
+            ],
+            "tone": "warn"
+          }
+        ]
+      },
+      {
+        "type": "cards",
         "items": [
-          { "title": "강제 업데이트", "body": "최소 지원 버전을 서버가 알려 줌. 첫 버전부터 넣어야 함", "tone": "accent" },
-          { "title": "서버 주도 UI, 원격 설정", "body": "앱 업데이트 없이 화면을 바꿀 여지" }
-        ] }
+          {
+            "title": "강제 업데이트",
+            "body": "최소 지원 버전을 서버가 알려 줌. 첫 버전부터 넣어야 함",
+            "tone": "accent"
+          },
+          {
+            "title": "서버 주도 UI, 원격 설정",
+            "body": "앱 업데이트 없이 화면을 바꿀 여지"
+          }
+        ]
+      }
     ],
     "practice": [
-      { "type": "matrix", "title": "백엔드와 프론트엔드 배포 순서",
-        "headers": ["변경", "순서"],
-        "rows": [
-          ["필드 추가, 프론트가 사용", "백엔드 먼저 → 프론트 나중"],
-          ["필드 제거", "프론트가 안 쓰게 먼저 → 옛 사용자 사라진 뒤 백엔드 제거"],
-          ["필드 이름 변경", "백엔드가 둘 다 제공 → 프론트 전환 → 옛 이름 제거"]
+      {
+        "type": "matrix",
+        "title": "백엔드와 프론트엔드 배포 순서",
+        "headers": [
+          "변경",
+          "순서"
         ],
-        "caption": "어느 순간에도 옛 프론트와 새 프론트가 함께 존재하고, 둘 다 동작해야 합니다." },
-      { "type": "timeline", "title": "새 결제 화면을 플래그로 여는 일정",
-        "items": [
-          { "t": "1일차", "label": "사내 직원만" },
-          { "t": "2일차", "label": "1%", "sub": "오류율, 결제 전환율, INP를 옛 화면과 비교" },
-          { "t": "4일차", "label": "10% → 25% → 50%" },
-          { "t": "7일차", "label": "100%", "tone": "ok" },
-          { "t": "3주 뒤", "label": "플래그와 옛 코드 삭제", "sub": "잊으면 플래그가 수백 개로 쌓임", "tone": "warn" }
-        ] },
-      { "type": "cmds", "title": "배포와 롤백 명령",
-        "items": [
-          { "cmd": "aws s3 sync dist/assets s3://my-site/assets --cache-control \"public, max-age=31536000, immutable\"", "what": "자산 먼저. `--delete`를 붙이지 않음" },
-          { "cmd": "aws s3 cp dist/index.html s3://my-site/index.html --cache-control \"no-cache\"", "what": "HTML은 마지막에" },
-          { "cmd": "aws s3 cp s3://my-site/releases/2026-03-14-1/index.html s3://my-site/index.html ...", "what": "롤백: 보관해 둔 HTML을 다시 가리킴 (재빌드 불필요)" },
-          { "cmd": "aws cloudfront create-invalidation --distribution-id E123EXAMPLE --paths \"/index.html\"", "what": "CDN이 캐시한 HTML만 무효화" }
-        ] },
-      { "type": "triage", "title": "그 밖의 상황",
-        "heads": ["상황", "원인", "처방"],
         "rows": [
-          { "symptom": "그래도 조각을 못 받음", "cause": "옛 파일 요청 실패", "check": "`vite:preloadError`에서 1분에 한 번만 새로고침" },
-          { "symptom": "며칠 열린 탭이 옛 버전", "cause": "옛 프론트 + 새 API", "check": "`version.json` 주기 확인 → 배너로 안내 (강제 새로고침 금지)" },
-          { "symptom": "PR마다 볼 주소가 필요", "cause": "병합 전 확인 불가", "check": "`pr-1234.preview` 주소, 스테이징 API, `noindex`, 닫히면 삭제" },
-          { "symptom": "서비스 워커 앱에 배포가 안 보임", "cause": "워커가 캐시에서 응답", "check": "`sw.js` HTTP 캐시 금지, HTML 네트워크 우선, 비상용 해제 워커", "tone": "bad" }
-        ] }
+          [
+            "필드 추가, 프론트가 사용",
+            "백엔드 먼저 → 프론트 나중"
+          ],
+          [
+            "필드 제거",
+            "프론트가 안 쓰게 먼저 → 옛 사용자 사라진 뒤 백엔드 제거"
+          ],
+          [
+            "필드 이름 변경",
+            "백엔드가 둘 다 제공 → 프론트 전환 → 옛 이름 제거"
+          ]
+        ],
+        "caption": "어느 순간에도 옛 프론트와 새 프론트가 함께 존재하고, 둘 다 동작해야 합니다."
+      },
+      {
+        "type": "timeline",
+        "title": "새 결제 화면을 플래그로 여는 일정",
+        "items": [
+          {
+            "t": "1일차",
+            "label": "사내 직원만"
+          },
+          {
+            "t": "2일차",
+            "label": "1%",
+            "sub": "오류율, 결제 전환율, INP를 옛 화면과 비교"
+          },
+          {
+            "t": "4일차",
+            "label": "10% → 25% → 50%"
+          },
+          {
+            "t": "7일차",
+            "label": "100%",
+            "tone": "ok"
+          },
+          {
+            "t": "3주 뒤",
+            "label": "플래그와 옛 코드 삭제",
+            "sub": "잊으면 플래그가 수백 개로 쌓임",
+            "tone": "warn"
+          }
+        ]
+      },
+      {
+        "type": "cmds",
+        "title": "배포와 롤백 명령",
+        "items": [
+          {
+            "cmd": "aws s3 sync dist/assets s3://my-site/assets --cache-control \"public, max-age=31536000, immutable\"",
+            "what": "자산 먼저. `--delete`를 붙이지 않음"
+          },
+          {
+            "cmd": "aws s3 cp dist/index.html s3://my-site/index.html --cache-control \"no-cache\"",
+            "what": "HTML은 마지막에"
+          },
+          {
+            "cmd": "aws s3 cp s3://my-site/releases/2026-03-14-1/index.html s3://my-site/index.html ...",
+            "what": "롤백: 보관해 둔 HTML을 다시 가리킴 (재빌드 불필요)"
+          },
+          {
+            "cmd": "aws cloudfront create-invalidation --distribution-id E123EXAMPLE --paths \"/index.html\"",
+            "what": "CDN이 캐시한 HTML만 무효화"
+          }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "그 밖의 상황",
+        "heads": [
+          "상황",
+          "원인",
+          "처방"
+        ],
+        "rows": [
+          {
+            "symptom": "그래도 조각을 못 받음",
+            "cause": "옛 파일 요청 실패",
+            "check": "`vite:preloadError`에서 1분에 한 번만 새로고침"
+          },
+          {
+            "symptom": "며칠 열린 탭이 옛 버전",
+            "cause": "옛 프론트 + 새 API",
+            "check": "`version.json` 주기 확인 → 배너로 안내 (강제 새로고침 금지)"
+          },
+          {
+            "symptom": "PR마다 볼 주소가 필요",
+            "cause": "병합 전 확인 불가",
+            "check": "`pr-1234.preview` 주소, 스테이징 API, `noindex`, 닫히면 삭제"
+          },
+          {
+            "symptom": "서비스 워커 앱에 배포가 안 보임",
+            "cause": "워커가 캐시에서 응답",
+            "check": "`sw.js` HTTP 캐시 금지, HTML 네트워크 우선, 비상용 해제 워커",
+            "tone": "bad"
+          },
+          {
+            "symptom": "새 탭이 오류 없이 로딩에서 멈춤",
+            "cause": "옛 탭이 쥔 IndexedDB 연결에 업그레이드가 대기",
+            "check": "다른 탭 닫기 안내. `onversionchange`에서 닫는 코드를 한 배포 앞서 넣기",
+            "tone": "bad"
+          },
+          {
+            "symptom": "배포 성공인데 한 단계 전 버전",
+            "cause": "겹친 배포 중 옛 빌드가 늦게 끝나 HTML을 덮어씀",
+            "check": "최신 커밋 재배포, 배포 작업을 한 줄로 세움 (30.1)"
+          }
+        ]
+      }
+    ],
+    "s30-8": [
+      {
+        "type": "flow",
+        "title": "새 워커가 일하기까지",
+        "nodes": [
+          {
+            "label": "갱신 확인",
+            "sub": "범위 안 페이지 이동, `update()`, 이벤트(24시간 내 확인 없을 때)"
+          },
+          {
+            "label": "바이트 비교",
+            "sub": "한 바이트라도 다르면 새 워커. 확인 때 HTTP 캐시 헤더는 기본 무시"
+          },
+          {
+            "label": "설치",
+            "sub": "`updatefound` → `installing`"
+          },
+          {
+            "label": "대기 (waiting)",
+            "sub": "옛 워커가 맡은 탭이 0이 될 때까지. 새로고침으로는 안 바뀜",
+            "tone": "warn"
+          },
+          {
+            "label": "활성화",
+            "sub": "`controllerchange`",
+            "tone": "ok"
+          }
+        ],
+        "caption": "워커 파일의 주소는 배포마다 바꾸지 않습니다. 옛 워커가 준 옛 HTML은 옛 주소의 워커만 계속 등록합니다."
+      },
+      {
+        "type": "triage",
+        "title": "사용자의 행동과 결과",
+        "heads": [
+          "사용자의 행동",
+          "결과",
+          "이유"
+        ],
+        "rows": [
+          {
+            "symptom": "새로고침",
+            "cause": "바뀌지 않음",
+            "check": "새로고침 중에도 그 탭은 옛 워커가 맡음",
+            "tone": "bad"
+          },
+          {
+            "symptom": "탭 하나만 닫음",
+            "cause": "다른 탭이 열려 있으면 바뀌지 않음",
+            "check": "옛 워커가 맡은 탭이 남아 있음"
+          },
+          {
+            "symptom": "모든 탭을 닫거나 다른 사이트로 이동",
+            "cause": "다음에 열 때 새 워커 활성화",
+            "check": "`reg.waiting`이 `null`이 됨",
+            "tone": "ok"
+          }
+        ]
+      },
+      {
+        "type": "compare",
+        "title": "기다리지 않게 하면",
+        "cols": [
+          {
+            "title": "`skipWaiting()`",
+            "points": [
+              "대기를 건너뛰고 즉시 활성화",
+              "옛 버전으로 불러온 페이지를 새 워커가 맡음",
+              "옛 조각 파일이 캐시에 없으면 기기 안에서 버전 스큐"
+            ],
+            "tone": "warn"
+          },
+          {
+            "title": "`clients.claim()`",
+            "points": [
+              "워커 없이 불려 온 페이지까지 즉시 맡음",
+              "앞부분은 네트워크, 뒷부분은 워커 캐시에서 옴"
+            ],
+            "tone": "warn"
+          },
+          {
+            "title": "안전한 기본값",
+            "points": [
+              "대기에 들어가면 배너로 알림",
+              "사용자가 받아들이면 교대",
+              "`controllerchange`에서 한 번 새로고침"
+            ],
+            "tone": "ok"
+          }
+        ]
+      }
     ]
   }
 }

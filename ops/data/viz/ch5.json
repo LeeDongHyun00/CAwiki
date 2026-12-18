@@ -33,15 +33,13 @@
           { "symptom": "연결 지연, 대기열이 차면 timeout", "cause": "**연결 수립**: 양쪽 준비 확인 (5.3)", "check": "`ss -s`, `netstat -s`" },
           { "symptom": "간헐적으로 느림", "cause": "**재전송**: 잃은 조각을 다시 보냄 (5.5)", "check": "`netstat -s`의 retransmit" },
           { "symptom": "대역폭이 남는데도 전송이 느림", "cause": "**혼잡 제어**: 막히면 속도를 줄임 (5.6)", "check": "`ss -ti`" },
-          { "symptom": "TIME_WAIT가 쌓여 임시 포트 고갈", "cause": "**연결 종료**: 끝났음을 확인 (5.4)", "check": "`ss -s`, `ss -tan state time-wait`", "tone": "warn" }
+          { "symptom": "TIME_WAIT가 쌓여 임시 포트 고갈", "cause": "**연결 종료**: 끝났음을 확인 (5.4)", "check": "`ss -s`, `ss -tan state time-wait`", "tone": "warn" },
+          { "symptom": "연결이 1초 남짓 늦거나 timeout", "cause": "**연결 대기열**: SYN 큐와 accept 큐. 넘치면 조용히 버림 (5.3)", "check": "`nstat`의 ListenOverflows, `ss -ltn`", "tone": "warn" },
+          { "symptom": "쉬다 보낸 첫 요청이 멈추거나 reset, CLOSE_WAIT 누적", "cause": "**죽은 연결 감지**: 한쪽만 살아 있는 연결 (5.4)", "check": "`ss -to`의 keepalive, `ss -tan state close-wait`" },
+          { "symptom": "받는 앱이 느리면 보내는 쪽이 멈춤", "cause": "**흐름 제어**: 받는 쪽이 감당할 만큼만 (5.6)", "check": "`ss -to`의 persist, `ss -tm`" }
         ]
       },
-      {
-        "type": "callout",
-        "text": "**refused**는 도착했지만 받는 이가 없다, **timeout**은 도착조차 확인되지 않았다.",
-        "sub": "외워 둘 한 줄",
-        "tone": "accent"
-      }
+      { "type": "callout", "text": "**refused**는 도착했지만 받는 이가 없다, **timeout**은 도착조차 확인되지 않았다.", "sub": "외워 둘 한 줄", "tone": "accent" }
     ],
     "s5-1": [
       {
@@ -54,7 +52,7 @@
           { "label": "목적지 IP" },
           { "label": "목적지 포트", "sub": "듣는 포트 (예: 443)", "tone": "accent" }
         ],
-        "caption": "IP가 건물 주소라면 포트는 호수(16비트, 0~65535). 같은 목적지로 수만 개 연결을 열면 임시 포트가 고갈될 수 있습니다."
+        "caption": "IP가 건물 주소라면 포트는 호수(16비트, 0~65535). 같은 목적지로 수만 개 연결을 열면 임시 포트가 고갈될 수 있습니다. 임시 포트가 바닥나면 나가는 연결만 `Cannot assign requested address`로 실패합니다. 한도는 같은 목적지(IP와 포트)마다 따로 셉니다."
       },
       {
         "type": "cards",
@@ -88,19 +86,8 @@
         "type": "compare",
         "title": "TCP와 UDP",
         "cols": [
-          {
-            "title": "TCP",
-            "sub": "전화: 연결 먼저, 확실한 전달",
-            "tone": "accent",
-            "points": ["연결 수립 후 통신 (연결 지향)", "순서 보장, 손실 시 재전송", "흐름·혼잡 제어 있음", "헤더 20바이트 이상", "바이트 스트림 (경계 없음)"],
-            "foot": "웹, DB, 이메일, 파일 전송"
-          },
-          {
-            "title": "UDP",
-            "sub": "방송: 그냥 쏘고 놓쳐도 다음으로",
-            "points": ["연결 없이 바로 전송", "보장 없음", "흐름·혼잡 제어 없음", "헤더 8바이트", "메시지(데이터그램) 단위"],
-            "foot": "DNS, 실시간 영상·음성, 게임, QUIC(HTTP/3)"
-          }
+          { "title": "TCP", "sub": "전화: 연결 먼저, 확실한 전달", "tone": "accent", "points": ["연결 수립 후 통신 (연결 지향)", "순서 보장, 손실 시 재전송", "흐름·혼잡 제어 있음", "헤더 20바이트 이상", "바이트 스트림 (경계 없음)"], "foot": "웹, DB, 이메일, 파일 전송" },
+          { "title": "UDP", "sub": "방송: 그냥 쏘고 놓쳐도 다음으로", "points": ["연결 없이 바로 전송", "보장 없음", "흐름·혼잡 제어 없음", "헤더 8바이트", "메시지(데이터그램) 단위"], "foot": "DNS, 실시간 영상·음성, 게임, QUIC(HTTP/3)" }
         ]
       }
     ],
@@ -111,19 +98,24 @@
         "actors": ["클라이언트", "서버"],
         "steps": [
           { "from": "클라이언트", "to": "서버", "label": "SYN (seq=x)  \"연결하고 싶어\"" },
-          { "note": "SYN을 대기열(backlog)에 넣음", "at": "서버", "tone": "muted" },
+          { "note": "SYN 큐에 넣음 (덜 맺어진 연결)", "at": "서버", "tone": "muted" },
           { "from": "서버", "to": "클라이언트", "label": "SYN+ACK (seq=y, ack=x+1)  \"좋아, 나도\"" },
           { "from": "클라이언트", "to": "서버", "label": "ACK (ack=y+1)  \"확인\"" },
+          { "note": "accept 큐로 옮김. 앱의 `accept()`를 기다림", "at": "서버", "tone": "muted" },
           { "note": "데이터 전송 시작", "at": "서버", "tone": "ok" }
         ],
-        "caption": "가짜 SYN으로 backlog를 채우는 공격이 SYN Flood입니다."
+        "caption": "가짜 SYN으로 SYN 큐를 채우는 공격이 SYN Flood입니다. 큐가 넘치면 SYN 쿠키가 연결 정보를 순서 번호에 담아 버팁니다."
       },
       {
-        "type": "callout",
-        "text": "연결 하나에 **1 RTT**. 서울-미국 왕복 150ms면 데이터 전에 이미 150ms를 씁니다.",
-        "sub": "그래서 연결 재사용(Keep-Alive, 커넥션 풀)이 성능의 핵심입니다.",
-        "tone": "accent"
-      }
+        "type": "compare",
+        "title": "듣는 소켓의 대기열은 둘",
+        "cols": [
+          { "title": "SYN 큐", "sub": "마지막 ACK를 기다리는, 덜 맺어진 연결", "points": ["한도: `tcp_max_syn_backlog`", "가득 차면 SYN 쿠키로 응답하거나 버림", "SYN Flood가 노리는 곳"], "foot": "`nstat -az TcpExtSyncookiesSent`" },
+          { "title": "accept 큐", "sub": "다 맺어졌고 앱이 꺼내 가기를 기다리는 연결", "tone": "warn", "points": ["한도: backlog와 `somaxconn` 중 작은 값", "`somaxconn` 기본: 5.4부터 4096, 그 전 128", "가득 차면 거절하지 않고 조용히 버림", "증상: 연결이 1초 남짓 늦거나 timeout"], "foot": "`nstat -az TcpExtListenOverflows`, `ss -ltn`" }
+        ],
+        "caption": "계속 넘치면 큐 크기가 아니라 앱이 왜 `accept()`를 못 하는지를 찾습니다."
+      },
+      { "type": "callout", "text": "연결 하나에 **1 RTT**. 서울-미국 왕복 150ms면 데이터 전에 이미 150ms를 씁니다.", "sub": "그래서 연결 재사용(Keep-Alive, 커넥션 풀)이 성능의 핵심입니다.", "tone": "accent" }
     ],
     "s5-4": [
       {
@@ -144,27 +136,21 @@
         "type": "compare",
         "title": "TIME_WAIT가 문제 되는 쪽",
         "cols": [
-          {
-            "title": "연결을 거는 쪽",
-            "sub": "외부 API·DB를 부르는 앱 서버, 프록시",
-            "tone": "bad",
-            "points": ["같은 목적지로 짧은 연결을 초당 수천 개", "TIME_WAIT 소켓 수만 개", "임시 포트 고갈"]
-          },
-          {
-            "title": "연결을 받는 쪽",
-            "sub": "듣는 포트 하나만 씀",
-            "tone": "ok",
-            "points": ["TIME_WAIT가 쌓여도", "포트는 고갈되지 않음"]
-          }
-        ]
+          { "title": "연결을 거는 쪽", "sub": "외부 API·DB를 부르는 앱 서버, 프록시", "tone": "bad", "points": ["같은 목적지로 짧은 연결을 초당 수천 개", "TIME_WAIT 소켓 수만 개", "임시 포트 고갈"] },
+          { "title": "연결을 받는 쪽", "sub": "듣는 포트 하나만 씀", "tone": "ok", "points": ["TIME_WAIT가 쌓여도", "포트는 고갈되지 않음"] }
+        ],
+        "caption": "근본 해결은 연결 재사용. `net.ipv4.tcp_tw_reuse=1`은 보조 수단이고, `tcp_tw_recycle`은 리눅스 4.12에서 삭제됐으니 쓰지 않습니다."
       },
       {
-        "type": "cards",
-        "title": "해결책",
-        "items": [
-          { "title": "연결 재사용", "body": "근본 해결", "tone": "ok" },
-          { "title": "`net.ipv4.tcp_tw_reuse=1`", "body": "나가는 연결에서 TIME_WAIT 포트 재사용. 보조 수단", "tone": "warn" },
-          { "title": "`tcp_tw_recycle`", "body": "NAT 뒤 클라이언트 연결을 떨어뜨림. 리눅스 4.12에서 삭제, 쓰지 않음", "tone": "bad" }
+        "type": "triage",
+        "title": "깔끔하게 끝나지 않는 연결",
+        "heads": ["보이는 것", "일어난 일", "확인·대비"],
+        "rows": [
+          { "symptom": "CLOSE_WAIT가 계속 늚", "cause": "상대는 FIN을 보냈는데 우리 앱이 `close()`하지 않음. 끝은 Too many open files", "check": "`ss -tanp state close-wait`", "tone": "bad" },
+          { "symptom": "쉬던 연결에 보내자마자 reset", "cause": "half-open: 상대는 그 연결을 모름(재시작, 유휴 정리)", "check": "풀 유휴 수명, 재시도" },
+          { "symptom": "보낸 뒤 한참 멈춤", "cause": "half-open: 답이 전혀 없음. 재전송 15회(13~30분) 뒤에야 포기", "check": "읽기 타임아웃, `TCP_USER_TIMEOUT`", "tone": "warn" },
+          { "symptom": "받기만 하는 쪽이 영영 모름", "cause": "조용한 연결은 보내 보기 전엔 생사를 알 수 없음", "check": "하트비트, keepalive(기본 꺼짐·2시간). `ss -to`" },
+          { "symptom": "응답 받기 전에 reset", "cause": "상대 앱이 읽지 않은 데이터를 남긴 채 닫음 → FIN 대신 RST", "check": "`nstat`의 TCPAbortOnClose" }
         ]
       }
     ],
@@ -180,33 +166,37 @@
         ]
       },
       {
-        "type": "callout",
-        "text": "패킷 손실이 **1%**만 생겨도 재전송 대기로 지연이 크게 튑니다.",
-        "tone": "warn"
-      }
+        "type": "compare",
+        "title": "재전송은 두 가지로 시작된다",
+        "cols": [
+          { "title": "빠른 재전송", "sub": "같은 ACK가 세 번 거듭 오면", "tone": "ok", "points": ["타이머를 기다리지 않고 바로 다시 보냄", "보내는 양을 일부만 줄임", "뒤따르는 조각이 있어야 작동"] },
+          { "title": "타임아웃 재전송 (RTO)", "sub": "ACK가 전혀 없을 때", "tone": "bad", "points": ["RTO = 왕복 시간 평균 + 흔들림의 4배", "또 잃으면 두 배씩 늘어남", "조각 하나로 줄여 슬로 스타트부터", "마지막 조각을 잃으면 이쪽으로 빠짐"] }
+        ],
+        "caption": "재전송은 앱에 보이지 않습니다. `netstat -s | grep -i retrans`, `ss -ti`의 rto·backoff로 찾습니다."
+      },
+      { "type": "callout", "text": "패킷 손실이 **1%**만 생겨도 재전송 대기로 지연이 크게 튑니다.", "tone": "warn" }
     ],
     "s5-6": [
       {
         "type": "compare",
         "title": "두 가지 속도 조절",
         "cols": [
-          {
-            "title": "흐름 제어",
-            "sub": "상대를 배려",
-            "points": ["받는 쪽이 처리할 수 있는 양(수신 윈도우)만큼만 보냄"]
-          },
-          {
-            "title": "혼잡 제어",
-            "sub": "네트워크 전체를 배려",
-            "points": ["조금씩 보내는 양을 늘림 (슬로 스타트)", "손실이 감지되면 확 줄임", "대표 알고리즘: CUBIC, BBR"]
-          }
-        ]
+          { "title": "흐름 제어", "sub": "상대를 배려", "points": ["받는 쪽이 처리할 수 있는 양(수신 윈도우)만큼만 보냄", "윈도가 0이면 전송 정지, 탐색 패킷만 보냄", "원인은 받는 앱이 읽지 않는 것"] },
+          { "title": "혼잡 제어", "sub": "네트워크 전체를 배려", "points": ["조각 10개쯤(약 14KB)에서 시작, 왕복마다 두 배 (슬로 스타트)", "문턱을 넘으면 왕복마다 조각 하나씩", "손실이 감지되면 확 줄임", "CUBIC은 손실을, BBR은 대역폭과 왕복 시간을 봄"] }
+        ],
+        "caption": "실제로 보낼 수 있는 양은 수신 윈도(rwnd)와 혼잡 윈도(cwnd) 중 작은 쪽입니다."
       },
+      { "type": "callout", "text": "**새 TCP 연결은 처음엔 느리다.**", "sub": "연결을 재사용하는 또 하나의 이유입니다.", "tone": "accent" },
       {
-        "type": "callout",
-        "text": "**새 TCP 연결은 처음엔 느리다.**",
-        "sub": "연결을 재사용하는 또 하나의 이유입니다.",
-        "tone": "accent"
+        "type": "triage",
+        "title": "자원은 한가한데 느리다면 TCP가 기다리는 중",
+        "heads": ["보이는 것", "기다리는 대상", "확인·처방"],
+        "rows": [
+          { "symptom": "보내는 쪽이 멈춰 있음", "cause": "zero window: 받는 앱이 읽어 가기를", "check": "`ss -to`의 persist. 쓰기 타임아웃", "tone": "bad" },
+          { "symptom": "대역폭이 남는데 큰 전송이 느림", "cause": "혼잡 윈도가 자라기를 (손실, 새 연결, 쉬던 연결)", "check": "`ss -ti`의 cwnd·ssthresh" },
+          { "symptom": "작은 요청마다 일정한 지연", "cause": "Nagle이 ACK를, 지연 ACK가 데이터를 서로 기다림", "check": "한 번에 쓰기, `TCP_NODELAY`", "tone": "warn" },
+          { "symptom": "작은 요청은 되고 큰 응답만 멈춤", "cause": "지나갈 수 있는 크기가 MSS보다 작은 구간", "check": "`ss -ti`의 mss·pmtu (4장)" }
+        ]
       }
     ],
     "s5-7": [
@@ -214,16 +204,8 @@
         "type": "compare",
         "title": "패킷 하나가 사라지면",
         "cols": [
-          {
-            "title": "TCP",
-            "tone": "bad",
-            "points": ["순서를 보장하므로", "뒤에 이미 도착한 패킷도 기다림", "Head-of-Line 블로킹"]
-          },
-          {
-            "title": "QUIC (UDP 위)",
-            "tone": "ok",
-            "points": ["신뢰성·암호화·다중 스트림을 직접 구현", "HOL 블로킹을 줄임", "연결 수립과 TLS를 합쳐 왕복 감소"]
-          }
+          { "title": "TCP", "tone": "bad", "points": ["순서를 보장하므로", "뒤에 이미 도착한 패킷도 기다림", "Head-of-Line 블로킹"] },
+          { "title": "QUIC (UDP 위)", "tone": "ok", "points": ["신뢰성·암호화·다중 스트림을 직접 구현", "HOL 블로킹을 줄임", "연결 수립과 TLS를 합쳐 왕복 감소", "손실이 난 스트림만 기다림", "연결 ID로 주소가 바뀌어도 유지"] }
         ]
       },
       {
@@ -234,7 +216,8 @@
           { "label": "QUIC", "sub": "신뢰성, 암호화, 다중 스트림", "tone": "accent" },
           { "label": "UDP" }
         ]
-      }
+      },
+      { "type": "callout", "text": "QUIC에도 손실 복구와 혼잡 제어는 그대로 있습니다. 손실의 피해가 스트림 하나로 좁혀질 뿐입니다.", "sub": "0-RTT 데이터는 다시 보내기 공격에 보호되지 않고, UDP가 막힌 망에서는 TCP 경로가 필요합니다.", "tone": "warn" }
     ],
     "s5-8": [
       {
@@ -244,7 +227,12 @@
           { "cmd": "ss -tan | awk '{print $1}' | sort | uniq -c", "what": "상태별 TCP 연결 수 (ESTAB, TIME-WAIT 등)" },
           { "cmd": "ss -tlnp", "what": "LISTEN 중인 포트와 프로세스" },
           { "cmd": "nc -zv db.internal 5432", "what": "특정 포트가 열려 있는지 확인" },
-          { "cmd": "curl -v telnet://host:6379", "what": "포트 연결 테스트" }
+          { "cmd": "curl -v telnet://host:6379", "what": "포트 연결 테스트" },
+          { "cmd": "ss -tan state close-wait", "what": "상대는 끊었는데 우리 앱이 닫지 않은 연결" },
+          { "cmd": "ss -ti dst 10.0.1.20", "what": "연결별 rtt, rto, cwnd, mss, backoff" },
+          { "cmd": "ss -to dst 10.0.1.20", "what": "타이머: keepalive, persist(윈도 0 탐색), on(재전송 대기)" },
+          { "cmd": "ss -tm dst 10.0.1.20", "what": "소켓 버퍼 사용량(skmem)" },
+          { "cmd": "nstat -az | grep -i -e listen -e retrans -e abort", "what": "커널 카운터: 대기열 넘침, 재전송, 강제 종료" }
         ]
       },
       {
@@ -253,9 +241,10 @@
         "heads": ["에러", "의미", "흔한 원인"],
         "rows": [
           { "symptom": "Connection refused", "cause": "도달했지만 그 포트에 듣는 프로그램 없음 (RST)", "check": "서버 프로세스 다운, 포트 오입력", "tone": "bad" },
-          { "symptom": "Connection timed out", "cause": "응답 자체가 없음", "check": "방화벽·보안 그룹이 버림, 라우팅 문제", "tone": "warn" },
-          { "symptom": "Connection reset by peer", "cause": "연결 중에 상대가 강제로 끊음", "check": "상대 재시작, 로드밸런서 타임아웃" },
-          { "symptom": "Too many open files", "cause": "FD 한도 초과", "check": "ulimit 부족, 연결 누수" }
+          { "symptom": "Connection timed out", "cause": "응답 자체가 없음", "check": "방화벽·보안 그룹이 버림, 라우팅 문제, 상대의 대기열이 가득 참", "tone": "warn" },
+          { "symptom": "Connection reset by peer", "cause": "연결 중에 상대가 강제로 끊음", "check": "상대 재시작, 로드밸런서 타임아웃, 읽지 않은 데이터를 남기고 닫음" },
+          { "symptom": "Too many open files", "cause": "FD 한도 초과", "check": "ulimit 부족, 연결 누수(CLOSE_WAIT 누적)" },
+          { "symptom": "Cannot assign requested address", "cause": "나가는 연결에 쓸 임시 포트가 없음", "check": "같은 목적지로 짧은 연결 과다, TIME_WAIT 누적", "tone": "warn" }
         ]
       },
       {
@@ -263,7 +252,7 @@
         "title": "어느 단계의 타임아웃인가",
         "from": { "label": "타임아웃", "sub": "에러 메시지에서 단계부터 확인" },
         "to": [
-          { "edge": "connect timeout", "label": "네트워크 어딘가에서 막힘", "sub": "연결을 맺는 단계", "tone": "warn" },
+          { "edge": "connect timeout", "label": "네트워크에서 막힘, 또는 상대의 대기열이 가득 참", "sub": "연결을 맺는 단계", "tone": "warn" },
           { "edge": "read timeout", "label": "상대 서버가 느리거나 과부하", "sub": "연결은 맺어졌고 응답을 기다리다" }
         ]
       }
@@ -278,7 +267,10 @@
           { "symptom": "요청마다 연결을 새로 맺어 느림", "cause": "TCP·TLS 핸드셰이크 왕복 2~3번", "check": "전역 HTTP 클라이언트(Keep-Alive), DB 커넥션 풀" },
           { "symptom": "간헐적 Connection reset", "cause": "LB 유휴 60초 > 서버 Keep-Alive 5초", "check": "뒤쪽 Keep-Alive를 앞쪽 유휴 타임아웃보다 길게" },
           { "symptom": "한참 쉬다 보낸 첫 요청만 실패", "cause": "NAT·방화벽이 조용한 연결을 몰래 지움 (예: AWS NAT 350초)", "check": "풀 유휴 수명을 중간 장비보다 짧게, 읽기 타임아웃" },
-          { "symptom": "부하가 높을 때 새 연결 실패", "cause": "임시 포트 고갈, listen 큐 넘침", "check": "`ss -s`, `netstat -s | grep -i listen`, 연결 재사용", "tone": "warn" }
+          { "symptom": "부하가 높을 때 새 연결 실패", "cause": "임시 포트 고갈, listen 큐 넘침", "check": "`ss -s`, `netstat -s | grep -i listen`, 연결 재사용", "tone": "warn" },
+          { "symptom": "자원은 한가한데 전송이 멈춤", "cause": "받는 앱이 읽지 않아 윈도 0, 또는 죽은 연결에 재전송 중", "check": "`ss -to`의 persist·on 타이머, 쓰기 타임아웃" },
+          { "symptom": "작은 요청마다 일정한 지연", "cause": "Nagle과 지연 ACK가 서로를 기다림", "check": "한 번에 모아 쓰기, `TCP_NODELAY`" },
+          { "symptom": "상대는 끊었는데 FD가 계속 늚", "cause": "우리 앱이 `close()`하지 않음 (CLOSE_WAIT)", "check": "`ss -tan state close-wait`", "tone": "bad" }
         ],
         "caption": "풀 크기는 `서버 수 × 풀 크기 ≤ DB의 max_connections`. 서버 20대 × 풀 50 = 1,000개인데 DB 한도가 500이면 배포 순간 연결 오류."
       },

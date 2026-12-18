@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const book = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/data/book.json'), 'utf8'));
+const book = JSON.parse(fs.readFileSync(process.env.OPS_BOOK || path.join(ROOT, 'ops/data/book.json'), 'utf8'));
 const dir = path.join(ROOT, 'ops/data/viz');
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
 

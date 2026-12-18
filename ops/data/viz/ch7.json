@@ -64,6 +64,23 @@
             "symptom": "요청이 많은 페이지가 느림",
             "cause": "**버전**: 한 연결로 여러 요청",
             "check": "`curl --http2 -I`"
+          },
+          {
+            "symptom": "응답이 잘림, 프록시가 남은 바이트를 기다리다 504",
+            "cause": "**메시지 경계**: 본문의 끝(Content-Length, chunked)",
+            "check": "`curl -v`의 응답 헤더"
+          },
+          {
+            "symptom": "드문드문 502, 연결 재설정",
+            "cause": "**유지 연결**: 맺어 둔 연결 재사용",
+            "check": "앞뒤 서버의 유휴 시간",
+            "tone": "warn"
+          },
+          {
+            "symptom": "헤더를 안 줬는데 저장됨, 남의 응답",
+            "cause": "**캐시 검증**: 다시 써도 되는가",
+            "check": "`curl -sI`의 Cache-Control, Vary, Age",
+            "tone": "bad"
           }
         ]
       },
@@ -221,6 +238,36 @@
         "type": "callout",
         "text": "네트워크는 실패하고 클라이언트는 재시도한다. 결제 POST는 **`Idempotency-Key` 헤더**로 중복을 거른다.",
         "tone": "accent"
+      },
+      {
+        "type": "compare",
+        "title": "연결이 끊기면 누가 다시 보내나",
+        "cols": [
+          {
+            "title": "클라이언트·브라우저",
+            "points": [
+              "멱등한 요청은 새 연결로 자동 재시도",
+              "같은 GET이 로그에 두 번 찍힐 수 있음"
+            ]
+          },
+          {
+            "title": "Nginx `proxy_next_upstream`",
+            "points": [
+              "기본값 `error timeout`: 다음 서버로 넘김",
+              "POST·PATCH는 보낸 뒤라면 넘기지 않음"
+            ],
+            "tone": "accent"
+          },
+          {
+            "title": "앱의 재시도 코드",
+            "points": [
+              "작성한 대로 동작",
+              "POST 재시도에는 멱등성 키가 필수"
+            ],
+            "tone": "warn"
+          }
+        ],
+        "caption": "멱등 = 서버에 남는 효과가 같다는 뜻이지 응답이 같다는 뜻이 아닙니다. 안전한 GET으로 상태를 바꾸면 사람이 누르지 않아도 실행됩니다."
       }
     ],
     "s7-4": [
@@ -237,12 +284,12 @@
           {
             "tag": "3xx",
             "title": "다른 곳으로 가라",
-            "body": "301 영구 이동, 302 임시 이동, 304 캐시 그대로"
+            "body": "301 영구, 302 임시, 304 캐시 그대로. 307·308은 메서드를 바꾸지 않음"
           },
           {
             "tag": "4xx",
             "title": "클라이언트 잘못",
-            "body": "400, 401, 403, 404, 409 충돌, 429 요청 과다",
+            "body": "400, 401, 403, 404, 408, 409, 412, 413, 429",
             "tone": "warn"
           },
           {
@@ -250,6 +297,12 @@
             "title": "서버 잘못",
             "body": "500, 502, 503, 504",
             "tone": "bad"
+          },
+          {
+            "tag": "비표준",
+            "title": "클라이언트가 먼저 끊음",
+            "body": "499(Nginx), 460(AWS ALB). 프록시 로그에만 남고 대개 서버가 느려서 생김",
+            "tone": "muted"
           }
         ]
       },
@@ -286,6 +339,52 @@
             "check": "403 \"알지만 안 됩니다\"(인가 거부)"
           }
         ]
+      },
+      {
+        "type": "triage",
+        "title": "프록시가 만든 5xx를 한 단계 더 쪼개기",
+        "heads": [
+          "코드",
+          "프록시 쪽에서 일어난 일",
+          "볼 곳"
+        ],
+        "rows": [
+          {
+            "symptom": "502",
+            "cause": "연결하려다 거부당함(RST)",
+            "check": "프로세스, 포트, 보안 그룹",
+            "tone": "bad"
+          },
+          {
+            "symptom": "502",
+            "cause": "요청 중에 뒤 서버가 연결을 닫음",
+            "check": "뒤 서버 유휴 시간이 앞보다 짧은가",
+            "tone": "bad"
+          },
+          {
+            "symptom": "502",
+            "cause": "응답 형식 오류, 헤더가 너무 큼, 뒤 서버와 TLS 실패",
+            "check": "응답 헤더, 뒤 서버 인증서"
+          },
+          {
+            "symptom": "503",
+            "cause": "넘길 대상이 없음 / 과부하로 일부러 거절",
+            "check": "헬스 체크, 요청 제한 설정",
+            "tone": "warn"
+          },
+          {
+            "symptom": "504",
+            "cause": "연결을 맺는 데 시간 초과",
+            "check": "네트워크 경로, 방화벽"
+          },
+          {
+            "symptom": "504",
+            "cause": "응답을 기다리다 시간 초과",
+            "check": "느린 쿼리, 외부 API, 락·풀 대기",
+            "tone": "bad"
+          }
+        ],
+        "caption": "먼저 누가 만든 5xx인지 가릅니다. 앱이 만든 것은 앱 로그에 있고, 프록시가 만든 것은 앱 로그에 없거나 끝나지 않은 채 남습니다."
       }
     ],
     "s7-5": [
@@ -326,6 +425,20 @@
           {
             "title": "Origin, Access-Control-Allow-*",
             "body": "CORS (18장)"
+          },
+          {
+            "title": "Content-Length / Transfer-Encoding",
+            "body": "본문이 어디서 끝나는가. 앞뒤 서버의 해석이 다르면 요청이 섞임",
+            "tone": "warn"
+          },
+          {
+            "title": "If-None-Match / If-Match",
+            "body": "조건부 요청. 안 바뀌었으면 304, 그 사이 바뀌었으면 412"
+          },
+          {
+            "title": "Vary",
+            "body": "응답을 가른 요청 헤더 이름. 캐시가 따로 보관하는 기준",
+            "tone": "accent"
           }
         ]
       },
@@ -347,6 +460,43 @@
           }
         ],
         "caption": "이 헤더는 조작될 수 있으므로 신뢰할 수 있는 프록시가 붙인 값만 씁니다."
+      },
+      {
+        "type": "matrix",
+        "title": "캐시 지시어의 정확한 뜻",
+        "headers": [
+          "지시어",
+          "실제 뜻",
+          "흔한 오해"
+        ],
+        "rows": [
+          [
+            "`no-cache`",
+            "저장하되 쓸 때마다 검증",
+            "캐시하지 말라는 뜻이 아님"
+          ],
+          [
+            "`no-store`",
+            "어디에도 저장 금지",
+            "개인 정보에는 이쪽"
+          ],
+          [
+            "`private`",
+            "공용 캐시만 금지, 브라우저는 저장",
+            "브라우저에도 안 남기려면 `no-store`"
+          ],
+          [
+            "`s-maxage`",
+            "공용 캐시 전용 수명",
+            "`max-age`보다 우선"
+          ],
+          [
+            "(헤더 없음)",
+            "캐시가 수명을 추정해 저장할 수 있음",
+            "200·301·404도 해당"
+          ]
+        ],
+        "caption": "`Set-Cookie`가 있어도 캐시됩니다. `Authorization` 요청은 공용 캐시가 다시 쓰지 않지만 쿠키 로그인에는 그 보호가 없습니다."
       }
     ],
     "s7-6": [
@@ -402,6 +552,80 @@
             "tone": "accent"
           }
         ]
+      },
+      {
+        "type": "seq",
+        "title": "유지 연결: 닫는 순간에 실린 요청",
+        "actors": [
+          "보내는 쪽",
+          "받는 쪽"
+        ],
+        "steps": [
+          {
+            "from": "보내는 쪽",
+            "to": "받는 쪽",
+            "label": "요청 → 응답 (연결 유지)"
+          },
+          {
+            "note": "유휴 시간이 지나 연결을 닫기로 함",
+            "at": "받는 쪽",
+            "tone": "warn"
+          },
+          {
+            "from": "보내는 쪽",
+            "to": "받는 쪽",
+            "label": "같은 연결로 새 요청",
+            "tone": "accent"
+          },
+          {
+            "from": "받는 쪽",
+            "to": "보내는 쪽",
+            "label": "연결 종료 (요청은 처리되지 않음)",
+            "tone": "bad",
+            "dashed": true
+          },
+          {
+            "note": "멱등이면 새 연결로 재시도, 아니면 실패(502)",
+            "at": "보내는 쪽",
+            "tone": "bad"
+          }
+        ],
+        "caption": "연결은 어느 쪽이든 언제든 닫을 수 있고, 얼마나 쉬면 닫을지는 서로 알리지 않고 각자 정합니다."
+      },
+      {
+        "type": "cards",
+        "title": "HTTP/2에서 운영자가 알아야 할 것",
+        "items": [
+          {
+            "tag": "한도",
+            "title": "동시 스트림 수",
+            "body": "`MAX_CONCURRENT_STREAMS`(권장 100 이상). 넘으면 `REFUSED_STREAM`, 재시도 안전"
+          },
+          {
+            "tag": "흐름 제어",
+            "title": "창이 한 겹 더",
+            "body": "스트림과 연결마다 처음 65,535바이트. 느린 소비자가 연결 전체를 멈춤",
+            "tone": "warn"
+          },
+          {
+            "tag": "종료",
+            "title": "GOAWAY",
+            "body": "이 번호까지만 처리하고 닫음. 그 뒤 요청은 새 연결로 다시",
+            "tone": "accent"
+          },
+          {
+            "tag": "분산",
+            "title": "연결이 오래 삶",
+            "body": "연결 단위 분산(L4)이면 서버를 늘려도 먼저 붙은 서버에 몰림",
+            "tone": "bad"
+          },
+          {
+            "tag": "HTTP/3",
+            "title": "`Alt-Svc`로 발견",
+            "body": "UDP 443이 막히면 오류 없이 HTTP/2에 머묾",
+            "tone": "muted"
+          }
+        ]
       }
     ],
     "s7-8": [
@@ -435,7 +659,7 @@
           {
             "from": "클라이언트",
             "to": "서버",
-            "label": "① ClientHello: 암호 방식·키 교환 값·SNI"
+            "label": "① ClientHello: 암호 방식·키 교환 값·SNI·ALPN"
           },
           {
             "from": "서버",
@@ -454,29 +678,52 @@
             "tone": "ok"
           }
         ],
-        "caption": "비대칭키(RSA, ECDSA)와 키 교환(ECDHE)으로 인증하고 세션 키를 만든 뒤, 데이터는 빠른 대칭키(AES, ChaCha20)로. TLS 1.3은 1 RTT(1.2는 2 RTT), 재접속은 0 RTT. 단 0 RTT는 재전송 공격에 취약해 멱등 요청에만."
+        "caption": "비대칭키와 키 교환(ECDHE)으로 인증하고 세션 키를 만든 뒤 데이터는 대칭키로. TLS 1.3은 1 RTT(1.2는 2 RTT), 재접속은 0 RTT. 0 RTT는 재전송에 취약해 멱등 요청에만 쓰고, 곤란한 요청은 서버가 425로 돌려보냅니다. 웹 첫 요청 ≈ DNS + TCP 1 RTT + TLS 1 RTT + HTTP 1 RTT."
       },
       {
-        "type": "flow",
-        "title": "웹 첫 요청의 비용 (대략)",
-        "nodes": [
+        "type": "triage",
+        "title": "핸드셰이크 실패를 메시지로 가른다",
+        "heads": [
+          "보이는 문구",
+          "뜻",
+          "볼 곳"
+        ],
+        "rows": [
           {
-            "label": "DNS"
+            "symptom": "`certificate has expired`",
+            "cause": "만료일이 지남",
+            "check": "갱신, 갱신 뒤 reload",
+            "tone": "bad"
           },
           {
-            "label": "TCP",
-            "sub": "1 RTT"
+            "symptom": "`not yet valid or the system clock is incorrect`",
+            "cause": "시작일이 아직 안 옴",
+            "check": "검증하는 쪽의 시계",
+            "tone": "warn"
           },
           {
-            "label": "TLS",
-            "sub": "1 RTT"
+            "symptom": "`unable to get local issuer certificate`",
+            "cause": "발급자 인증서를 못 찾음",
+            "check": "중간 인증서 누락, 오래된 루트 목록",
+            "tone": "bad"
           },
           {
-            "label": "HTTP",
-            "sub": "1 RTT",
-            "tone": "ok"
+            "symptom": "`hostname mismatch`",
+            "cause": "인증서 이름과 접속 이름이 다름",
+            "check": "SAN 목록, SNI(`-servername`)"
+          },
+          {
+            "symptom": "`protocol_version`, `handshake_failure`",
+            "cause": "공통 버전·암호 방식 없음",
+            "check": "서버 허용 버전, 오래된 클라이언트"
+          },
+          {
+            "symptom": "`unknown_ca`, `certificate_required`",
+            "cause": "상대가 우리 인증서를 거부·요구",
+            "check": "mTLS 클라이언트 인증서와 발급 CA"
           }
-        ]
+        ],
+        "caption": "TLS 오류에는 상태 코드가 없습니다. `curl -v`나 `openssl s_client` 출력의 경보 이름과 검증 오류 문구로 가릅니다."
       }
     ],
     "s7-9": [
@@ -499,7 +746,8 @@
             "label": "\"이 공개키는 example.com의 것\"에 CA가 서명",
             "tone": "accent"
           }
-        ]
+        ],
+        "caption": "기간 검사는 체인의 모든 인증서에 적용됩니다. 중간 인증서가 만료돼도 전부 접속 불가입니다."
       },
       {
         "type": "timeline",
@@ -522,23 +770,42 @@
         "caption": "Let's Encrypt는 90일(ACME로 HTTP-01, DNS-01 검증). 그래서 자동 갱신은 필수입니다. 인증서 만료는 대형 장애의 단골 원인."
       },
       {
-        "type": "compare",
-        "title": "TLS를 어디서 푸나",
-        "cols": [
+        "type": "cards",
+        "title": "인증서 운영에서 걸리는 곳",
+        "items": [
           {
-            "title": "TLS 종료",
-            "points": [
-              "보통 로드밸런서나 CDN에서 풂",
-              "내부는 HTTP나 별도 TLS"
-            ]
+            "tag": "이름",
+            "title": "SAN과 와일드카드",
+            "body": "CN은 검증에 쓰지 않음. `*.example.com`은 맨 왼쪽 한 칸만 대신",
+            "tone": "accent"
           },
           {
+            "tag": "기간",
+            "title": "시작과 끝",
+            "body": "검증하는 쪽 시계로 판단. 시계가 틀어진 기기만 오류",
+            "tone": "warn"
+          },
+          {
+            "tag": "폐기",
+            "title": "OCSP 스테이플링",
+            "body": "CA의 답을 서버가 핸드셰이크에 함께 내줌. `openssl s_client -status`"
+          },
+          {
+            "tag": "위치",
+            "title": "TLS 종료",
+            "body": "보통 로드밸런서나 CDN에서 풀고 내부는 HTTP나 별도 TLS"
+          },
+          {
+            "tag": "상호 인증",
             "title": "mTLS",
-            "points": [
-              "클라이언트도 인증서 제시",
-              "상호 인증",
-              "내부 서비스 간 통신"
-            ]
+            "body": "클라이언트도 인증서 제시. 클라이언트 인증서 만료도 장애",
+            "tone": "bad"
+          },
+          {
+            "tag": "강제",
+            "title": "HSTS",
+            "body": "브라우저가 HTTPS만 쓰고 오류 우회 불가. `max-age`는 짧게 시작",
+            "tone": "warn"
           }
         ]
       }
@@ -566,6 +833,44 @@
             "title": "gRPC",
             "body": "HTTP/2 + Protocol Buffers. 함수 호출처럼, 내부 서비스 간",
             "tone": "accent"
+          }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "오래 열어 두는 연결을 운영할 때",
+        "heads": [
+          "증상",
+          "원인",
+          "대응"
+        ],
+        "rows": [
+          {
+            "symptom": "웹소켓이 수립되지 않음",
+            "cause": "프록시가 `Upgrade`, `Connection` 헤더를 뒤로 넘기지 않음",
+            "check": "`proxy_set_header`로 직접 설정"
+          },
+          {
+            "symptom": "조용하면 1분마다 끊김",
+            "cause": "`proxy_read_timeout` 기본 60초",
+            "check": "시간을 늘리거나 ping 프레임",
+            "tone": "warn"
+          },
+          {
+            "symptom": "SSE 이벤트가 몰아서 도착",
+            "cause": "프록시의 응답 버퍼링",
+            "check": "그 경로는 `proxy_buffering off`"
+          },
+          {
+            "symptom": "gRPC 호출이 끝없이 대기",
+            "cause": "기본 마감 시간이 없음",
+            "check": "모든 호출에 마감 시간",
+            "tone": "bad"
+          },
+          {
+            "symptom": "배포 때 재접속이 한꺼번에",
+            "cause": "서버 교체로 연결이 모두 끊김",
+            "check": "재접속에 무작위 지연"
           }
         ]
       }
@@ -655,9 +960,14 @@
             "tone": "warn"
           },
           {
-            "symptom": "499 (Nginx)",
-            "cause": "클라이언트가 기다리다 끊음",
-            "check": "서버가 너무 느림"
+            "symptom": "408, 413",
+            "cause": "요청이 제때 다 안 옴 / 본문이 너무 큼",
+            "check": "앱에 닿기 전 프록시가 막음 (Nginx 본문 기본 1MB)"
+          },
+          {
+            "symptom": "499 (Nginx), 460 (ALB)",
+            "cause": "응답 전에 클라이언트가 끊음. 프록시 로그에만 남음",
+            "check": "서버 응답 시간, 클라이언트 타임아웃"
           },
           {
             "symptom": "500",

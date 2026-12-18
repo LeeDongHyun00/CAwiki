@@ -14,29 +14,47 @@
         "from": { "label": "명령의 결과" },
         "to": [
           { "edge": "있다", "label": "가설 유지", "sub": "다음 질문: 왜 부족해졌나", "tone": "ok" },
-          { "edge": "없다", "label": "가설 폐기", "sub": "다음 후보로", "tone": "muted" }
-        ] },
-      { "type": "callout", "tone": "accent",
-        "text": "좋은 확인은 **틀릴 수 있는** 확인입니다.",
-        "sub": "어떤 결과가 나와도 가설이 유지된다면 그 명령은 아무것도 알려 주지 않습니다." }
+          { "edge": "없다", "label": "가설 폐기", "sub": "다음 후보로. 지운 것도 명령과 값과 함께 적는다", "tone": "muted" }
+        ],
+        "caption": "좋은 확인은 **틀릴 수 있는** 확인입니다. 가설이 틀렸다면 무엇이 보일지를 먼저 적고, 흔한 원인부터, 시스템을 바꾸지 않는 싼 확인부터 합니다." },
+      { "type": "triage", "title": "명령은 본 만큼만 증명한다",
+        "heads": ["본 것", "증명하는 것", "증명하지 못하는 것"],
+        "rows": [
+          { "symptom": "`top`에서 CPU 5%", "cause": "CPU가 모자라지 않다", "check": "서버가 정상이다. 락·외부 응답을 기다려도 CPU는 5%", "tone": "accent" },
+          { "symptom": "load average가 코어 수의 세 배", "cause": "실행하려 하거나 디스크를 기다리는 작업이 많다", "check": "CPU가 모자라다. 디스크 대기일 수 있다" },
+          { "symptom": "`free`의 free가 거의 0", "cause": "남는 메모리를 캐시로 쓴다", "check": "메모리가 모자라다. available과 si·so를 본다" },
+          { "symptom": "종료 코드 137", "cause": "SIGKILL로 죽었다", "check": "메모리 부족으로 죽었다. OOM 기록이 함께 있어야" },
+          { "symptom": "`iostat`의 %util 100%", "cause": "그 시간 내내 처리 중인 요청이 있었다", "check": "디스크가 한계다. SSD·RAID는 여유가 있을 수 있다" },
+          { "symptom": "데드락 보고가 없음", "cause": "서로 물린 락의 고리는 없다", "check": "락 문제가 아니다. 오래 쥔 락 뒤의 줄은 데드락이 아니다", "tone": "accent" },
+          { "symptom": "CPU 프로파일에 그 함수가 없음", "cause": "그 함수가 CPU를 쓰지 않는다", "check": "그 함수가 빠르다. 기다린 시간은 안 찍힌다" },
+          { "symptom": "지금 돌린 명령이 깨끗함", "cause": "지금은 괜찮다", "check": "아까도 괜찮았다. 지나간 뒤일 수 있다" }
+        ] }
     ],
     "s1": [
       { "type": "triage", "title": "가설과 확인 짝짓기 ① 서버 한 대 안",
         "heads": ["가설", "확인", "맞다면 보이는 것"],
         "rows": [
-          { "symptom": "CPU가 포화됐다", "cause": "`uptime`, `top`", "check": "load average > 코어 수, us 또는 sy 높음" },
+          { "symptom": "CPU가 포화됐다", "cause": "`vmstat 1`, `top`, `uptime`", "check": "r > 코어 수, us+sy 높고 id가 0 근처. load average는 디스크 대기도 세므로 보조로만" },
+          { "symptom": "코어 하나만 바쁘다", "cause": "`mpstat -P ALL 1`, `top -H -p PID`", "check": "한 CPU만 100%, 한 스레드의 %CPU가 100 근처" },
+          { "symptom": "컨테이너의 CPU가 조여졌다", "cause": "cgroup의 `cpu.stat`", "check": "nr_throttled, throttled_usec가 볼 때마다 늘어남" },
           { "symptom": "디스크를 기다린다", "cause": "`top`, `iostat -xz 1`", "check": "wa 높음, await와 %util 높음" },
           { "symptom": "메모리가 모자란다", "cause": "`free -m`, `vmstat 1`", "check": "available 바닥, si와 so가 0이 아님" },
           { "symptom": "커널이 죽였다", "cause": "`dmesg -T`, 종료 코드", "check": "Out of memory 기록, 137(=128+9, SIGKILL일 뿐. OOM 기록이 함께 있어야 확정)", "tone": "bad" },
           { "symptom": "디스크가 가득 찼다", "cause": "`df -h`, `df -i`", "check": "Use% 100 또는 IUse% 100" },
           { "symptom": "파일을 너무 많이 열었다", "cause": "`ls /proc/PID/fd | wc -l`, `/proc/PID/limits`의 Max open files", "check": "두 값이 거의 같음 (셸의 `ulimit -n`은 서비스와 다를 수 있음)" },
-          { "symptom": "남을 기다린다", "cause": "스레드 덤프, 트레이스", "check": "다수의 스레드가 같은 소켓 읽기에서 대기" }
+          { "symptom": "남을 기다린다", "cause": "스레드 덤프, 트레이스", "check": "다수의 스레드가 같은 소켓 읽기에서 대기" },
+          { "symptom": "앱 안의 락에 걸렸다", "cause": "스레드 덤프를 몇 초 간격으로 두세 번", "check": "여러 스레드가 같은 락을 기다리는 BLOCKED로 그대로 있음", "tone": "accent" },
+          { "symptom": "교착 상태다", "cause": "스레드 덤프 끝의 데드락 보고, DB 로그의 deadlock 오류", "check": "`Found one Java-level deadlock`, CPU는 한가한데 진행이 없음", "tone": "bad" },
+          { "symptom": "GC가 길게 멈춘다", "cause": "`jstat -gcutil PID 1000`, GC 로그", "check": "FGC·FGCT가 빠르게 늘고 O가 내려가지 않음" },
+          { "symptom": "좀비가 쌓인다", "cause": "`ps -eo pid,ppid,stat,cmd`, `top`의 Tasks 줄", "check": "STAT이 Z, `<defunct>`가 같은 부모 아래에서 늘어남" },
+          { "symptom": "고아 프로세스가 남았다", "cause": "`ps -eo pid,ppid,etime,cmd`", "check": "부모가 1번인 옛 워커가 배포 전부터 살아 있음" },
+          { "symptom": "끊을 수 없는 대기에 걸렸다", "cause": "`ps`의 STAT, `vmstat 1`의 b", "check": "같은 프로세스가 계속 D, load average는 높은데 CPU는 한가" }
         ] },
       { "type": "triage", "title": "가설과 확인 짝짓기 ② DB, 네트워크, 배포, 큐",
         "heads": ["가설", "확인", "맞다면 보이는 것"],
         "rows": [
           { "symptom": "쿼리가 느리다", "cause": "느린 쿼리 로그, `EXPLAIN ANALYZE` (UPDATE·DELETE엔 `EXPLAIN`만)", "check": "Seq Scan, 버려지는 행이 많음" },
-          { "symptom": "락에 걸렸다", "cause": "DB의 락 대기 조회", "check": "한 트랜잭션이 여러 쿼리를 막음" },
+          { "symptom": "DB의 락에 걸렸다", "cause": "PostgreSQL `pg_stat_activity`의 wait_event_type과 `pg_blocking_pids()`, MySQL `sys.innodb_lock_waits`", "check": "여러 세션이 한 세션 뒤에 줄. 막는 세션은 흔히 트랜잭션을 연 채 쉼", "tone": "accent" },
           { "symptom": "연결 풀이 바닥났다", "cause": "풀 지표, DB 활성 연결 수", "check": "사용 중 연결이 최대치, 대기 시간 증가" },
           { "symptom": "캐시가 비었다", "cause": "적중률, 키의 TTL", "check": "적중률 급락, DB 쿼리 수 급증" },
           { "symptom": "DNS가 옛 주소를 준다", "cause": "`dig` 을 여러 DNS 서버에", "check": "서버마다 답이 다름" },
@@ -46,8 +64,25 @@
           { "symptom": "특정 서버만 고장이다", "cause": "서버별 오류율", "check": "한 대에만 몰림" },
           { "symptom": "새 버전이 원인이다", "cause": "버전별 오류율, 롤백", "check": "새 버전에만 몰림, 롤백하면 사라짐" },
           { "symptom": "큐가 밀렸다", "cause": "큐 길이, 가장 오래된 메시지의 나이", "check": "둘 다 계속 증가" },
-          { "symptom": "재시도가 부하를 만든다", "cause": "요청 수와 고유 사용자 수 비교", "check": "사용자는 그대로인데 요청만 늘어남", "tone": "warn" }
-        ] }
+          { "symptom": "재시도가 부하를 만든다", "cause": "요청 수와 고유 사용자 수 비교", "check": "사용자는 그대로인데 요청만 늘어남", "tone": "warn" },
+          { "symptom": "패킷이 사라진다", "cause": "`sar -n TCP,ETCP 1`", "check": "retrans/s가 0이 아님" },
+          { "symptom": "연결 추적 테이블이 찼다", "cause": "`sysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max`", "check": "두 값이 거의 같음" },
+          { "symptom": "어느 단계가 느린지 모른다", "cause": "`curl -w`의 time_namelookup, time_connect, time_appconnect, time_starttransfer", "check": "한 단계에서만 시간이 뜀" },
+          { "symptom": "파드가 죽고 다시 뜬다", "cause": "`kubectl describe pod`, `kubectl logs --previous`", "check": "Last State의 Reason(OOMKilled면 137), Restart Count 증가, 죽기 직전의 로그" }
+        ] },
+      { "type": "cmds", "title": "자원 지표에 안 나오는 것을 보는 명령",
+        "items": [
+          { "cmd": "vmstat 1", "what": "r: CPU 줄, b: 입출력 대기, si·so: 스왑. 락을 기다리는 시간은 wa가 아니라 id로 잡힌다" },
+          { "cmd": "ps -eo pid,ppid,stat,etime,cmd | awk '$3 ~ /^Z/'", "what": "좀비. 고칠 대상은 좀비가 아니라 PPID의 부모" },
+          { "cmd": "ps -eo pid,ppid,etime,cmd | awk '$2 == 1'", "what": "부모가 1번인 것. 이 가운데 오래된 워커가 고아 후보(서비스 관리자가 띄운 것은 제외)" },
+          { "cmd": "jcmd PID Thread.print -l > dump1.txt", "what": "스레드가 서 있는 곳. 5초 뒤 한 번 더 떠서 같은 자리면 멈춘 것. BLOCKED는 락 대기, RUNNABLE은 스택 맨 위 줄을 읽는다" },
+          { "cmd": "strace -f -T -p PID", "what": "어느 시스템 콜에서 머무는가. 대상이 느려지므로 짧게만" },
+          { "cmd": "perf record -F 99 -g -p PID -- sleep 10", "what": "CPU 위에서 시간을 쓴 함수. 기다린 시간은 안 찍힌다" },
+          { "cmd": "offcputime -p PID 30", "what": "CPU 밖에서 기다린 시간과 스택(bcc). 유휴 스레드의 대기가 결과를 덮는다" },
+          { "cmd": "SELECT pid, state, wait_event_type, pg_blocking_pids(pid) FROM pg_stat_activity WHERE state <> 'idle';", "what": "PostgreSQL: wait_event_type이 Lock이면 락 대기. 막는 pid가 `idle in transaction`인지 본다" },
+          { "cmd": "SELECT wait_age, waiting_pid, blocking_pid, blocking_query FROM sys.innodb_lock_waits;", "what": "MySQL: blocking_query가 NULL이면 막는 세션이 트랜잭션을 연 채 쉬는 중" }
+        ],
+        "caption": "교착은 DB가 찾아 풀어 주지만(PostgreSQL은 기본 1초 뒤 검사), 그냥 긴 락 대기는 따로 제한을 두지 않으면 PostgreSQL은 끝없이, MySQL은 기본 50초까지 기다립니다." }
     ],
     "s2": [
       { "type": "cards", "title": "생각이 빠지기 쉬운 함정과 벗어나는 법",
@@ -58,7 +93,12 @@
           { "tag": "함정", "title": "최근에 겪은 것만 의심", "body": "지난번이 DB였으니 이번에도 DB → 네 질문을 순서대로 다시" },
           { "tag": "함정", "title": "확인 없이 여러 개를 동시에 고침", "body": "설정 셋을 한꺼번에 변경 → 한 번에 하나만 바꾸고 결과를 본다" },
           { "tag": "함정", "title": "정상 값을 모름", "body": "load 8이 높은지 낮은지 모름 → 평소 대시보드를 자주 봐서 기준을 익힌다" },
-          { "tag": "함정", "title": "증상을 원인으로 기록", "body": "\"원인: DB CPU 100%\" → \"왜\"를 한 번 더. 무엇이 DB를 바쁘게 했나", "tone": "warn" }
+          { "tag": "함정", "title": "증상을 원인으로 기록", "body": "\"원인: DB CPU 100%\", \"원인: 연결 풀 고갈\" → \"왜\"를 한 번 더. 무엇이 DB를 바쁘게 했나, 풀을 쥔 연결들은 무엇을 기다렸나", "tone": "warn" },
+          { "tag": "함정", "title": "가설에 맞는 증거만 모음", "body": "DB라고 믿고 DB 지표에서 수상한 것을 찾아냄 → 가설이 틀렸다면 무엇이 보일지를 먼저 적는다" },
+          { "tag": "함정", "title": "익숙한 도구만 봄", "body": "`top`과 `free`가 깨끗하니 정상 → 자원 목록을 먼저 적는다. 락, 풀, 한도는 그 도구에 안 나온다", "tone": "warn" },
+          { "tag": "함정", "title": "명령이 본 것보다 넓게 결론", "body": "데드락 보고가 없으니 락 문제 아님 → 그 명령이 무엇을 못 보는지 함께 적는다" },
+          { "tag": "함정", "title": "드문 원인부터 의심", "body": "커널 버그, 하드웨어 결함 → 흔한 것부터: 변경, 용량, 한도, 락, 타임아웃" },
+          { "tag": "함정", "title": "지나간 뒤에 봄", "body": "지금 돌려 보니 정상 → 증상이 있던 시각의 지표와 로그를 본다" }
         ] }
     ],
     "s3": [
@@ -75,12 +115,14 @@
         "sub": "마지막 답이 사람의 실수라면 아직 끝이 아닙니다." }
     ],
     "s4": [
-      { "type": "flow", "title": "서버 없이 진단을 연습하는 네 단계",
+      { "type": "flow", "title": "서버 없이 진단을 연습하는 여섯 단계",
         "nodes": [
           { "label": "1. 시뮬레이터 자동 진행", "sub": "점이 어디서 밀리는지, 어느 지표가 움직이는지, 명령이 어떤 후보를 지우는지 따라가기" },
           { "label": "2. 자동 진행 끄고 직접", "sub": "신고를 34장 번역표로 번역, 질문 순서 정하기, 출력을 예측하고 비교", "tone": "accent" },
           { "label": "3. 실전 활용 절 가리고 읽기", "sub": "상황 제목만 보고 무엇부터 확인할지 적은 뒤 맞춰 보기" },
-          { "label": "4. 공개된 장애 회고 읽기", "sub": "원인보다 어떤 순서로 의심했는가에 밑줄" }
+          { "label": "4. 공개된 장애 회고 읽기", "sub": "원인보다 어떤 순서로 의심했는가에 밑줄" },
+          { "label": "5. 락 대기 만들기", "sub": "두 터미널에서 같은 행을 고치고 한쪽은 커밋하지 않기. 락 대기 조회로 막는 쪽 찾기", "tone": "accent" },
+          { "label": "6. 좀비와 고아 만들기", "sub": "자식을 띄운 스크립트를 먼저 끝내고 `ps`로 부모가 바뀐 것 보기" }
         ] },
       { "type": "triage", "title": "장애 시뮬레이터의 대표 상황 13가지",
         "heads": ["상황", "핵심 단서", "배우는 장"],

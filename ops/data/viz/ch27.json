@@ -3,143 +3,737 @@
   "hook": "브라우저 쪽 지도의 각 구간에 시간을 적는다. 재는 곳은 서버가 아니라 사용자의 화면이다.",
   "sections": {
     "inmap": [
-      { "type": "flow", "title": "LCP: 가장 큰 내용이 보일 때까지 (목표 2.5초 이하)",
+      {
+        "type": "flow",
+        "title": "LCP: 가장 큰 내용이 보일 때까지 (목표 2.5초 이하)",
         "nodes": [
-          { "label": "TTFB", "sub": "서버 응답" },
-          { "label": "자원 발견", "sub": "HTML에서 찾기" },
-          { "label": "자원 다운로드", "sub": "이미지 받기" },
-          { "label": "그리기", "sub": "화면에", "tone": "ok" }
+          {
+            "label": "TTFB",
+            "sub": "서버 응답"
+          },
+          {
+            "label": "자원 발견",
+            "sub": "HTML에서 찾기"
+          },
+          {
+            "label": "자원 다운로드",
+            "sub": "이미지 받기"
+          },
+          {
+            "label": "그리기",
+            "sub": "화면에",
+            "tone": "ok"
+          }
         ],
-        "caption": "CLS는 늦게 끼어든 요소가 보이던 내용을 밀어낸 정도이며 목표는 0.1 이하입니다(27.5)." },
-      { "type": "flow", "title": "INP: 누른 뒤 반응까지 (목표 200ms 이하)",
+        "caption": "CLS는 늦게 끼어든 요소가 보이던 내용을 밀어낸 정도이며 목표는 0.1 이하입니다(27.5)."
+      },
+      {
+        "type": "flow",
+        "title": "INP: 누른 뒤 반응까지 (목표 200ms 이하)",
         "nodes": [
-          { "label": "입력 대기" },
-          { "label": "처리" },
-          { "label": "다음 화면", "tone": "ok" }
+          {
+            "label": "입력 대기"
+          },
+          {
+            "label": "처리"
+          },
+          {
+            "label": "다음 화면",
+            "tone": "ok"
+          }
         ],
-        "caption": "재는 곳은 두 가지: 실험실(내 컴퓨터에서 한 번, 원인 찾기)과 현장(실제 사용자 전부, 진짜 상태)." },
-      { "type": "triage", "title": "지표별로 나빠지는 이유와 확인",
-        "heads": ["지표", "나빠지는 흔한 이유", "확인"],
+        "caption": "재는 곳은 두 가지: 실험실(내 컴퓨터에서 한 번, 원인 찾기)과 현장(실제 사용자 전부, 진짜 상태)."
+      },
+      {
+        "type": "triage",
+        "title": "지표별로 나빠지는 이유와 확인",
+        "heads": [
+          "지표",
+          "나빠지는 흔한 이유",
+          "확인"
+        ],
         "rows": [
-          { "symptom": "TTFB: 서버의 첫 응답", "cause": "느린 SSR, 캐시 미적중", "check": "Network 탭의 Waiting" },
-          { "symptom": "LCP: 가장 큰 내용이 보이는 시점", "cause": "이미지 늦게 발견, 큰 이미지, 막는 JS·CSS", "check": "LCP 요소와 네 구간 시간", "tone": "accent" },
-          { "symptom": "INP: 누른 뒤 화면이 바뀌기까지", "cause": "긴 작업, 무거운 렌더링", "check": "Performance 탭의 상호작용" },
-          { "symptom": "CLS: 화면이 밀린 정도", "cause": "크기 없는 이미지, 늦은 배너와 폰트", "check": "Layout Shift 기록" }
-        ] }
+          {
+            "symptom": "TTFB: 서버의 첫 응답",
+            "cause": "느린 SSR, 캐시 미적중",
+            "check": "Network 탭의 Waiting"
+          },
+          {
+            "symptom": "LCP: 가장 큰 내용이 보이는 시점",
+            "cause": "이미지 늦게 발견, 큰 이미지, 막는 JS·CSS",
+            "check": "LCP 요소와 네 구간 시간",
+            "tone": "accent"
+          },
+          {
+            "symptom": "INP: 누른 뒤 화면이 바뀌기까지",
+            "cause": "긴 작업, 무거운 렌더링",
+            "check": "Performance 탭의 상호작용"
+          },
+          {
+            "symptom": "CLS: 화면이 밀린 정도",
+            "cause": "크기 없는 이미지, 늦은 배너와 폰트",
+            "check": "Layout Shift 기록"
+          },
+          {
+            "symptom": "요청 대기: 출발 전 브라우저 안에서 줄 섬",
+            "cause": "우선순위 낮음, HTTP/1.1 출처당 연결 6개가 참",
+            "check": "Network 탭 Timing의 Queueing, Stalled",
+            "tone": "warn"
+          },
+          {
+            "symptom": "입력 지연: 핸들러 시작 전 메인 스레드 줄",
+            "cause": "다른 스크립트의 긴 작업(로드 중, 서드파티)",
+            "check": "INP 세 구간, 긴 애니메이션 프레임",
+            "tone": "warn"
+          }
+        ]
+      }
     ],
     "s27-1": [
-      { "type": "cards", "title": "Core Web Vitals",
-        "items": [
-          { "title": "LCP", "tag": "2.5초 이하", "body": "주요 콘텐츠가 언제 보이는가. 느린 서버, 막는 CSS·JS, 큰 이미지" },
-          { "title": "INP", "tag": "200ms 이하", "body": "눌렀을 때 얼마나 빨리 반응하는가. 롱 태스크, 무거운 핸들러, 과도한 리렌더링" },
-          { "title": "CLS", "tag": "0.1 이하", "body": "화면이 얼마나 덜컹거리는가. 크기 없는 이미지, 늦은 광고·배너, 폰트 교체" }
-        ] },
-      { "type": "callout", "tone": "accent",
-        "text": "기준은 평균이 아니라 **방문의 75번째 백분위수(p75)**로 판정합니다.",
-        "sub": "17장에서 평균 대신 p99를 보는 것과 같은 이유. INP는 2024년에 FID를 대체했습니다." },
-      { "type": "matrix", "title": "보조 지표",
-        "headers": ["지표", "재는 것", "쓰임"],
+      {
+        "type": "matrix",
+        "title": "Core Web Vitals의 세 등급",
+        "headers": [
+          "지표",
+          "묻는 것",
+          "좋음",
+          "개선 필요",
+          "나쁨"
+        ],
         "rows": [
-          ["TTFB", "첫 바이트 도착", "서버와 네트워크의 몫"],
-          ["FCP", "무언가 처음 그려짐", "-"],
-          ["TBT", "메인 스레드가 막힌 총시간", "실험실에서 INP 예측"]
-        ] }
+          [
+            "LCP",
+            "주요 콘텐츠가 언제 보이는가",
+            "2.5초 이하",
+            "2.5~4.0초",
+            "4.0초 초과"
+          ],
+          [
+            "INP",
+            "눌렀을 때 얼마나 빨리 반응하는가",
+            "200ms 이하",
+            "200~500ms",
+            "500ms 초과"
+          ],
+          [
+            "CLS",
+            "화면이 얼마나 덜컹거리는가",
+            "0.1 이하",
+            "0.1~0.25",
+            "0.25 초과"
+          ]
+        ],
+        "caption": "평균이 아니라 방문의 75번째 백분위수(p75)로, 모바일과 데스크톱을 따로 판정합니다."
+      },
+      {
+        "type": "compare",
+        "title": "FID에서 INP로 (2024년)",
+        "cols": [
+          {
+            "title": "FID",
+            "sub": "예전 지표",
+            "points": [
+              "첫 번째 상호작용 하나만",
+              "핸들러 시작 전의 대기(입력 지연)만",
+              "느린 핸들러, 늦은 화면 갱신은 안 보임"
+            ],
+            "tone": "muted"
+          },
+          {
+            "title": "INP",
+            "sub": "지금 지표",
+            "points": [
+              "클릭, 탭, 키 입력 전부 (스크롤·호버 제외)",
+              "입력부터 다음 화면이 그려질 때까지",
+              "방문 중 가장 느린 것 (50번마다 하나는 제외)",
+              "누르지 않은 방문에는 값이 없음"
+            ],
+            "tone": "accent"
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "보조 지표",
+        "headers": [
+          "지표",
+          "재는 것",
+          "기준과 쓰임"
+        ],
+        "rows": [
+          [
+            "TTFB",
+            "이동 시작부터 첫 바이트까지. 리다이렉트, 서비스 워커 시작, DNS, 연결·TLS 포함",
+            "0.8초 이하 좋음, 1.8초 초과 나쁨. Core Web Vitals 아님"
+          ],
+          [
+            "FCP",
+            "내용이 처음 그려지는 시간",
+            "1.8초 이하 좋음. TTFB와 크게 벌어지면 클라이언트 렌더링 의존 의심"
+          ],
+          [
+            "TBT",
+            "긴 작업마다 **50ms를 넘긴 부분만** 더한 값 (250·90·35ms → 240ms)",
+            "실험실에서 INP 대신 봄. 대체는 아님. 200ms 미만"
+          ]
+        ]
+      }
     ],
     "s27-2": [
-      { "type": "compare", "title": "어디서 재나",
+      {
+        "type": "compare",
+        "title": "어디서 재나",
         "cols": [
-          { "title": "실험실(Lab)", "sub": "Lighthouse, WebPageTest", "points": ["재현 가능", "배포 전 검사 가능"], "foot": "실제 기기와 네트워크를 대표 못 함" },
-          { "title": "현장(RUM)", "sub": "실제 사용자 브라우저", "tone": "accent", "points": ["진짜 경험", "기기·지역별 분석", "최종 판단은 여기로"], "foot": "원인 추적이 어렵고 배포 후에만 앎" },
-          { "title": "CrUX", "sub": "PageSpeed Insights에서", "points": ["크롬 사용자 현장 데이터 p75", "검색 순위에 반영되는 값"], "foot": "28일 누적(반영에 4주), 크롬만, 원인 요소는 모름" }
-        ] },
-      { "type": "callout", "tone": "ok",
-        "text": "CrUX는 **성적표**로, 자체 RUM은 **배포 직후의 변화와 원인**을 보는 용도로 함께 씁니다." }
+          {
+            "title": "실험실(Lab)",
+            "sub": "Lighthouse, WebPageTest",
+            "points": [
+              "재현 가능",
+              "배포 전 검사 가능"
+            ],
+            "foot": "실제 기기와 네트워크를 대표 못 함"
+          },
+          {
+            "title": "현장(RUM)",
+            "sub": "실제 사용자 브라우저",
+            "tone": "accent",
+            "points": [
+              "진짜 경험",
+              "기기·지역별 분석",
+              "최종 판단은 여기로"
+            ],
+            "foot": "원인 추적이 어렵고 배포 후에만 앎"
+          },
+          {
+            "title": "CrUX",
+            "sub": "PageSpeed Insights에서",
+            "points": [
+              "크롬 사용자 현장 데이터 p75",
+              "검색 순위에 반영되는 값"
+            ],
+            "foot": "28일 누적(반영에 4주), 크롬만, 원인 요소는 모름"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "ok",
+        "text": "CrUX는 **성적표**로, 자체 RUM은 **배포 직후의 변화와 원인**을 보는 용도로 함께 씁니다."
+      },
+      {
+        "type": "matrix",
+        "title": "실험실 값과 현장 값이 어긋나는 이유",
+        "headers": [
+          "지표",
+          "실험실",
+          "현장"
+        ],
+        "rows": [
+          [
+            "LCP",
+            "빈 캐시, 한 화면 크기, 비로그인",
+            "캐시·bfcache, 화면 크기·개인화에 따라 LCP 요소가 달라짐"
+          ],
+          [
+            "CLS",
+            "로드 중 첫 화면의 밀림만",
+            "열려 있는 내내. 스크롤 중 밀림, 늦은 광고까지"
+          ],
+          [
+            "INP",
+            "입력이 없어 값 없음 (TBT로 짐작)",
+            "실제로 누른 시점의 값"
+          ]
+        ],
+        "caption": "현장에 안 잡히는 방문도 있습니다: 백그라운드 탭 로드, 사파리의 CLS, iframe 안, SPA의 화면 전환. 값은 `visibilitychange`로 숨겨질 때 보냅니다."
+      }
     ],
     "s27-3": [
-      { "type": "flow", "title": "LCP를 네 구간으로 쪼개 고치기",
+      {
+        "type": "flow",
+        "title": "LCP를 네 구간으로 쪼개 고치기",
         "nodes": [
-          { "label": "TTFB", "sub": "CDN 캐시, SSR 응답 캐시, 스트리밍" },
-          { "label": "자원 발견 지연", "sub": "HTML에 직접, `lazy` 금지, `preload`, `fetchpriority=\"high\"`", "tone": "accent" },
-          { "label": "자원 다운로드", "sub": "적절한 크기와 포맷 (26장)" },
-          { "label": "렌더링 지연", "sub": "막는 CSS·동기 스크립트 줄이기, 첫 화면 CSS 인라인" }
-        ] },
-      { "type": "callout", "tone": "accent",
-        "text": "LCP가 느리면 네 구간 중 **가장 긴 구간**을 고칩니다.",
-        "sub": "이미지를 줄이기 전에 브라우저가 그 이미지를 언제 알게 되는지부터 봅니다." }
+          {
+            "label": "TTFB",
+            "sub": "CDN 캐시, SSR 응답 캐시, 스트리밍"
+          },
+          {
+            "label": "자원 발견 지연",
+            "sub": "HTML에 직접, `lazy` 금지, `preload`, `fetchpriority=\"high\"`",
+            "tone": "accent"
+          },
+          {
+            "label": "자원 다운로드",
+            "sub": "적절한 크기와 포맷 (26장)"
+          },
+          {
+            "label": "렌더링 지연",
+            "sub": "막는 CSS·동기 스크립트 줄이기, 첫 화면 CSS 인라인"
+          }
+        ]
+      },
+      {
+        "type": "meters",
+        "title": "네 구간의 건강한 비율",
+        "items": [
+          {
+            "label": "TTFB",
+            "value": 40,
+            "display": "약 40%"
+          },
+          {
+            "label": "자원 발견까지 지연",
+            "value": 10,
+            "limit": 10,
+            "display": "10% 미만",
+            "tone": "warn"
+          },
+          {
+            "label": "자원 다운로드",
+            "value": 40,
+            "display": "약 40%"
+          },
+          {
+            "label": "렌더링까지 지연",
+            "value": 10,
+            "limit": 10,
+            "display": "10% 미만",
+            "tone": "warn"
+          }
+        ],
+        "caption": "\"지연\" 두 구간은 기다리기만 한 시간이라 0에 가까워야 합니다. LCP 요소가 글자면 가운데 두 구간은 0이고, 남는 것은 TTFB와 렌더 지연(막는 CSS·JS, 글꼴)입니다. 가장 긴 구간부터 고칩니다."
+      },
+      {
+        "type": "triage",
+        "title": "자원이 늦는 이유를 Network 탭 Timing으로 가르기",
+        "heads": [
+          "긴 구간",
+          "뜻",
+          "고칠 곳"
+        ],
+        "rows": [
+          {
+            "symptom": "Queueing, Stalled",
+            "cause": "브라우저 안에서 줄 섬. 우선순위 낮음, HTTP/1.x 출처당 연결 6개가 참",
+            "check": "`fetchpriority`, 급하지 않은 요청 미루기, HTTP/2 이상",
+            "tone": "warn"
+          },
+          {
+            "symptom": "DNS Lookup, Initial connection",
+            "cause": "주소 찾기, TCP·TLS 연결",
+            "check": "`preconnect`, 같은 출처로 모으기"
+          },
+          {
+            "symptom": "Waiting (TTFB)",
+            "cause": "왕복 한 번 + 서버가 응답을 준비한 시간",
+            "check": "서버, 캐시 (1~5부)"
+          },
+          {
+            "symptom": "Content Download",
+            "cause": "본문이 큼, 회선이 느림",
+            "check": "크기와 포맷 (26장)"
+          }
+        ],
+        "caption": "Queueing이 길면 서버와 회선은 한가합니다. 서버 지표에는 나타나지 않습니다."
+      }
     ],
     "s27-4": [
-      { "type": "branch", "title": "INP를 줄이는 길",
-        "from": { "label": "반응이 늦음", "tone": "bad" },
+      {
+        "type": "flow",
+        "title": "상호작용 하나의 세 구간",
+        "nodes": [
+          {
+            "label": "입력 지연",
+            "sub": "핸들러 시작 전, 앞 작업이 끝나길 줄에서 기다림",
+            "tone": "warn",
+            "edge": "줄이 비면"
+          },
+          {
+            "label": "처리 시간",
+            "sub": "이벤트 핸들러들이 실행됨",
+            "edge": "끝나면"
+          },
+          {
+            "label": "표시 지연",
+            "sub": "다음 화면이 실제로 그려질 때까지",
+            "tone": "ok"
+          }
+        ],
+        "caption": "메인 스레드는 한 번에 한 작업만 끝까지 실행합니다. 50ms를 넘으면 긴 작업입니다. 입력 지연은 누른 버튼과 상관없는 스크립트가 만듭니다."
+      },
+      {
+        "type": "branch",
+        "title": "INP를 줄이는 길",
+        "from": {
+          "label": "반응이 늦음",
+          "tone": "bad"
+        },
         "to": [
-          { "label": "롱 태스크 쪼개기", "sub": "중간에 메인 스레드에 양보" },
-          { "label": "시각적 반응 먼저", "sub": "눌림 표시·스피너, 무거운 일은 그다음" },
-          { "label": "리렌더링 줄이기", "sub": "상태는 가까이, 메모이제이션은 측정 후" },
-          { "label": "가상화", "sub": "보이는 행만 그림" },
-          { "label": "디바운스·스로틀", "sub": "입력 검색은 디바운스, 스크롤은 스로틀" },
-          { "label": "웹 워커", "sub": "무거운 계산을 보냄" }
-        ] }
+          {
+            "label": "롱 태스크 쪼개기",
+            "sub": "중간에 메인 스레드에 양보"
+          },
+          {
+            "label": "시각적 반응 먼저",
+            "sub": "눌림 표시·스피너, 무거운 일은 그다음"
+          },
+          {
+            "label": "리렌더링 줄이기",
+            "sub": "상태는 가까이, 메모이제이션은 측정 후"
+          },
+          {
+            "label": "가상화",
+            "sub": "보이는 행만 그림"
+          },
+          {
+            "label": "디바운스·스로틀",
+            "sub": "입력 검색은 디바운스, 스크롤은 스로틀"
+          },
+          {
+            "label": "웹 워커",
+            "sub": "무거운 계산을 보냄"
+          }
+        ]
+      },
+      {
+        "type": "compare",
+        "title": "메인 스레드에 양보하는 방법",
+        "cols": [
+          {
+            "title": "`setTimeout(fn, 0)`",
+            "points": [
+              "남은 일을 별도 작업으로 미룸",
+              "미룬 작업은 줄의 맨 뒤로 감",
+              "기다리던 다른 작업이 모두 먼저 실행됨"
+            ],
+            "tone": "muted"
+          },
+          {
+            "title": "`scheduler.yield()`",
+            "points": [
+              "양보한 뒤 이어질 부분이 먼저 실행됨",
+              "없는 브라우저에서는 `setTimeout`으로 대신",
+              "매번이 아니라 50ms가 지났을 때만 양보"
+            ],
+            "tone": "ok"
+          }
+        ],
+        "caption": "`isInputPending()`은 더 이상 권장되지 않습니다. 누가 줄을 막는지는 긴 애니메이션 프레임(LoAF) 기록의 스크립트 주소로 찾습니다. 쓰기 직후 배치 값을 읽는 강제 레이아웃도 흔한 원인입니다."
+      }
     ],
     "s27-5": [
-      { "type": "cards", "title": "자리를 미리 잡는다",
+      {
+        "type": "cards",
+        "title": "자리를 미리 잡는다",
         "items": [
-          { "title": "크기나 `aspect-ratio` 지정", "body": "이미지, 영상, 광고, 임베드" },
-          { "title": "보이는 내용 위에 끼워 넣지 않기", "body": "배너는 자리 예약 또는 겹쳐 띄우기" },
-          { "title": "같은 크기의 스켈레톤" },
-          { "title": "대체 폰트 크기 맞추기", "body": "폰트 교체로 인한 흔들림 감소" }
-        ] },
-      { "type": "callout", "tone": "ok",
+          {
+            "title": "크기나 `aspect-ratio` 지정",
+            "body": "이미지, 영상, 광고, 임베드"
+          },
+          {
+            "title": "보이는 내용 위에 끼워 넣지 않기",
+            "body": "배너는 자리 예약 또는 겹쳐 띄우기"
+          },
+          {
+            "title": "같은 크기의 스켈레톤"
+          },
+          {
+            "title": "대체 폰트 크기 맞추기",
+            "body": "폰트 교체로 인한 흔들림 감소"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "ok",
         "text": "클릭이나 키 입력 뒤 **500ms 안**의 이동은 CLS에 넣지 않습니다.",
-        "sub": "CLS가 세는 것은 사용자가 예상하지 못한 이동입니다." }
+        "sub": "CLS가 세는 것은 사용자가 예상하지 못한 이동입니다."
+      },
+      {
+        "type": "flow",
+        "title": "CLS가 계산되는 순서",
+        "nodes": [
+          {
+            "label": "밀림 한 번",
+            "sub": "영향 비율 × 거리 비율. 절반 크기 블록이 25% 밀리면 약 0.19"
+          },
+          {
+            "label": "세션 윈도",
+            "sub": "1초 미만 간격으로 이어진 밀림을 최대 5초까지 묶어 더함"
+          },
+          {
+            "label": "CLS",
+            "sub": "가장 큰 묶음의 점수",
+            "tone": "accent"
+          }
+        ],
+        "caption": "세는 것은 이미 보이던 요소의 위치 변화입니다. `transform` 이동은 세지 않습니다. 예외 입력은 탭·클릭·키뿐이라 스크롤 중 밀림은 그대로 들어갑니다."
+      }
     ],
     "s27-6": [
-      { "type": "tree", "title": "같은 시간, 다른 느낌",
-        "root": { "label": "체감 성능",
+      {
+        "type": "tree",
+        "title": "같은 시간, 다른 느낌",
+        "root": {
+          "label": "체감 성능",
           "children": [
-            { "label": "낙관적 업데이트", "sub": "서버 응답 전에 화면부터 바꿈 (28장)" },
-            { "label": "프리페치", "sub": "마우스를 올리거나 보이면 다음 페이지를 미리" },
-            { "label": "스켈레톤과 점진적 표시", "sub": "빈 화면 대신 구조 먼저" },
-            { "label": "bfcache", "sub": "뒤로 가기 때 통째로 복원. `unload`가 막지 않게" }
-          ] } }
+            {
+              "label": "낙관적 업데이트",
+              "sub": "서버 응답 전에 화면부터 바꿈 (28장)"
+            },
+            {
+              "label": "프리페치",
+              "sub": "마우스를 올리거나 보이면 다음 페이지를 미리"
+            },
+            {
+              "label": "스켈레톤과 점진적 표시",
+              "sub": "빈 화면 대신 구조 먼저"
+            },
+            {
+              "label": "bfcache",
+              "sub": "뒤로 가기 때 통째로 복원. `unload`가 막지 않게"
+            }
+          ]
+        }
+      },
+      {
+        "type": "timeline",
+        "title": "사람이 느끼는 시간의 눈금",
+        "items": [
+          {
+            "t": "0~16ms",
+            "label": "매끄럽다",
+            "sub": "초당 60장. 프레임 하나는 10ms 안에 만든다"
+          },
+          {
+            "t": "0~100ms",
+            "label": "즉시 반응했다",
+            "sub": "입력 처리는 50ms 안에",
+            "tone": "ok"
+          },
+          {
+            "t": "100ms~1초",
+            "label": "자연스럽게 이어진다",
+            "sub": "50ms 넘는 동작에는 진행 표시"
+          },
+          {
+            "t": "1초 이상",
+            "label": "주의가 흩어진다",
+            "tone": "warn"
+          },
+          {
+            "t": "10초 이상",
+            "label": "그만두기 쉽다",
+            "tone": "bad"
+          }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "bfcache에 못 들어가는 이유",
+        "heads": [
+          "막는 것",
+          "왜",
+          "대신"
+        ],
+        "rows": [
+          {
+            "symptom": "`unload` 리스너",
+            "cause": "얼려 둘 수 없는 페이지로 취급",
+            "check": "`pagehide` 사용"
+          },
+          {
+            "symptom": "`Cache-Control: no-store`",
+            "cause": "문서를 보관하지 말라는 뜻",
+            "check": "`no-cache`나 `max-age=0`"
+          },
+          {
+            "symptom": "열린 연결",
+            "cause": "IndexedDB, 진행 중인 fetch, 웹소켓",
+            "check": "`pagehide`에서 닫고 `pageshow`에서 다시 엶"
+          },
+          {
+            "symptom": "`window.opener`",
+            "cause": "`noopener` 없이 열린 창",
+            "check": "`rel=\"noopener\"`"
+          }
+        ],
+        "caption": "확인은 Application 패널의 Back/forward cache. 복원된 화면은 얼리던 순간 그대로이므로 `pageshow`의 `event.persisted`로 세션과 데이터를 다시 점검합니다."
+      }
     ],
     "s27-7": [
-      { "type": "cycle", "title": "성능을 지키는 체계",
+      {
+        "type": "cycle",
+        "title": "성능을 지키는 체계",
         "center": "기능마다 조금씩 나빠짐",
         "items": [
-          { "label": "성능 예산", "sub": "초기 JS, LCP, 요청 수 상한을 CI에서" },
-          { "label": "PR 측정", "sub": "Lighthouse CI로 전후 비교" },
-          { "label": "RUM 알림", "sub": "버전·페이지·기기·국가별 p75" },
-          { "label": "사업 지표", "sub": "속도와 전환율·이탈률 연결" }
-        ] }
+          {
+            "label": "성능 예산",
+            "sub": "초기 JS, LCP, 요청 수 상한을 CI에서"
+          },
+          {
+            "label": "PR 측정",
+            "sub": "Lighthouse CI로 전후 비교"
+          },
+          {
+            "label": "RUM 알림",
+            "sub": "버전·페이지·기기·국가별 p75"
+          },
+          {
+            "label": "사업 지표",
+            "sub": "속도와 전환율·이탈률 연결"
+          }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "서드파티 스크립트가 느리게 하는 세 경로",
+        "heads": [
+          "경로",
+          "무슨 일",
+          "줄이는 법"
+        ],
+        "rows": [
+          {
+            "symptom": "네트워크",
+            "cause": "서버마다 새 연결, 대역폭을 나눠 씀",
+            "check": "빼기, `preconnect`, 임베드는 지연 로딩"
+          },
+          {
+            "symptom": "메인 스레드",
+            "cause": "실행하는 동안 입력이 기다림",
+            "check": "`async`·`defer`, iframe으로 분리",
+            "tone": "warn"
+          },
+          {
+            "symptom": "단일 장애점",
+            "cause": "동기 스크립트의 서버가 느리면 해석이 멈춤",
+            "check": "동기 로드 금지, 자체 서빙",
+            "tone": "bad"
+          }
+        ]
+      }
     ],
     "practice": [
-      { "type": "flow", "title": "실제 사용자의 속도 수집",
+      {
+        "type": "flow",
+        "title": "실제 사용자의 속도 수집",
         "nodes": [
-          { "label": "`web-vitals`", "sub": "onLCP, onINP, onCLS, onTTFB" },
-          { "label": "값 + 문맥", "sub": "rating, 페이지, release, 연결, target" },
-          { "label": "`sendBeacon('/rum')`", "sub": "떠나는 순간에도 전송" },
-          { "label": "대시보드", "sub": "p75를 페이지 유형·기기별로", "tone": "accent" }
-        ] },
-      { "type": "triage", "title": "지표별 처방",
-        "heads": ["구간·원인", "왜", "고치는 법"],
+          {
+            "label": "`web-vitals`",
+            "sub": "onLCP, onINP, onCLS, onTTFB"
+          },
+          {
+            "label": "값 + 문맥",
+            "sub": "rating, 페이지, release, 연결, target"
+          },
+          {
+            "label": "`sendBeacon('/rum')`",
+            "sub": "떠나는 순간에도 전송"
+          },
+          {
+            "label": "대시보드",
+            "sub": "p75를 페이지 유형·기기별로",
+            "tone": "accent"
+          }
+        ],
+        "caption": "`onCLS`·`onINP`는 탭이 숨겨질 때마다 다시 옵니다. 백그라운드 로드와 누르지 않은 방문은 값이 없습니다. `attribution`의 구간 값과 `navigationType`을 함께 보냅니다."
+      },
+      {
+        "type": "triage",
+        "title": "지표별 처방",
+        "heads": [
+          "구간·원인",
+          "왜",
+          "고치는 법"
+        ],
         "rows": [
-          { "symptom": "LCP: TTFB", "cause": "느린 서버 렌더링, 캐시 없음, 리다이렉트", "check": "CDN 캐시, 리다이렉트 제거" },
-          { "symptom": "LCP: 자원 발견", "cause": "CSS 배경이거나 JS가 넣음", "check": "HTML에 `<img>`, `preload`" },
-          { "symptom": "LCP: 다운로드", "cause": "이미지가 큼, 우선순위 낮음", "check": "크기·형식, `fetchpriority=\"high\"`" },
-          { "symptom": "LCP: 렌더 지연", "cause": "막는 CSS·JS, 글꼴 대기", "check": "`defer`, 필수 CSS만, `font-display: swap`" },
-          { "symptom": "INP: 입력 지연", "cause": "메인 스레드가 다른 일 중", "check": "긴 작업 쪼개기, 서드파티 줄이기" },
-          { "symptom": "INP: 처리 시간", "cause": "핸들러가 무거움", "check": "화면 갱신 먼저, `useTransition`" },
-          { "symptom": "INP: 표시 지연", "cause": "다시 그리는 범위가 큼", "check": "범위 줄이기, 가상 스크롤" },
-          { "symptom": "CLS: 크기 없는 이미지", "cause": "도착하며 자리를 밀어냄", "check": "`width`·`height`, `aspect-ratio`" },
-          { "symptom": "CLS: 늦은 광고·배너", "cause": "내용 위에 끼어듦", "check": "`min-height` 확보, 겹쳐 띄우기" },
-          { "symptom": "CLS: 글꼴·애니메이션", "cause": "줄바꿈 변화, `top`·`height` 이동", "check": "`size-adjust`, `transform`" }
-        ] },
-      { "type": "cards", "title": "Lighthouse CI 기준 (배포 전 회귀 막기)",
+          {
+            "symptom": "LCP: TTFB",
+            "cause": "느린 서버 렌더링, 캐시 없음, 리다이렉트",
+            "check": "CDN 캐시, 리다이렉트 제거"
+          },
+          {
+            "symptom": "LCP: 자원 발견",
+            "cause": "CSS 배경이거나 JS가 넣음",
+            "check": "HTML에 `<img>`, `preload`"
+          },
+          {
+            "symptom": "LCP: 다운로드",
+            "cause": "이미지가 큼, 우선순위 낮음",
+            "check": "크기·형식, `fetchpriority=\"high\"`"
+          },
+          {
+            "symptom": "LCP: 렌더 지연",
+            "cause": "막는 CSS·JS, 글꼴 대기",
+            "check": "`defer`, 필수 CSS만, `font-display: swap`"
+          },
+          {
+            "symptom": "INP: 입력 지연",
+            "cause": "메인 스레드가 다른 일 중",
+            "check": "긴 작업 쪼개기, 서드파티 줄이기"
+          },
+          {
+            "symptom": "INP: 처리 시간",
+            "cause": "핸들러가 무거움",
+            "check": "화면 갱신 먼저, `useTransition`"
+          },
+          {
+            "symptom": "INP: 표시 지연",
+            "cause": "다시 그리는 범위가 큼",
+            "check": "범위 줄이기, 가상 스크롤"
+          },
+          {
+            "symptom": "CLS: 크기 없는 이미지",
+            "cause": "도착하며 자리를 밀어냄",
+            "check": "`width`·`height`, `aspect-ratio`"
+          },
+          {
+            "symptom": "CLS: 늦은 광고·배너",
+            "cause": "내용 위에 끼어듦",
+            "check": "`min-height` 확보, 겹쳐 띄우기"
+          },
+          {
+            "symptom": "CLS: 글꼴·애니메이션",
+            "cause": "줄바꿈 변화, `top`·`height` 이동",
+            "check": "`size-adjust`, `transform`"
+          },
+          {
+            "symptom": "INP: 핸들러를 고쳐도 그대로",
+            "cause": "입력 지연. 다른 스크립트가 메인 스레드를 차지",
+            "check": "`long-animation-frame` 수집, 스크립트 주소별 합산",
+            "tone": "warn"
+          },
+          {
+            "symptom": "LCP: 서버는 빠른데 이미지가 늦음",
+            "cause": "Queueing·Stalled. 브라우저 안에서 줄 섬",
+            "check": "Timing 확인, `fetchpriority`, HTTP/2 이상",
+            "tone": "warn"
+          }
+        ]
+      },
+      {
+        "type": "cards",
+        "title": "Lighthouse CI 기준 (배포 전 회귀 막기)",
         "caption": "실험실엔 사용자 입력이 없어 INP 대신 TBT를 봅니다. 사용자 측정과 다르면 사용자 측정이 옳습니다.",
         "items": [
-          { "title": "LCP ≤ 2500ms", "tag": "error", "tone": "bad" },
-          { "title": "CLS ≤ 0.1", "tag": "error", "tone": "bad" },
-          { "title": "TBT ≤ 300ms", "tag": "warn", "tone": "warn" }
-        ] }
+          {
+            "title": "LCP ≤ 2500ms",
+            "tag": "error",
+            "tone": "bad"
+          },
+          {
+            "title": "CLS ≤ 0.1",
+            "tag": "error",
+            "tone": "bad"
+          },
+          {
+            "title": "TBT ≤ 300ms",
+            "tag": "warn",
+            "tone": "warn"
+          }
+        ]
+      }
     ]
   }
 }

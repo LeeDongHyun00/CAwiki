@@ -85,6 +85,32 @@
             "symptom": "서비스",
             "cause": "내부 호출 실패",
             "check": "`kubectl get endpointslices`"
+          },
+          {
+            "symptom": "컨테이너의 1번 프로세스",
+            "cause": "종료 때마다 유예 시간을 채우고 강제 종료, 좀비 누적",
+            "check": "컨테이너 안 `ps -ef`, 종료 코드 137",
+            "tone": "bad"
+          },
+          {
+            "symptom": "노드 압박 축출",
+            "cause": "멀쩡하던 파드가 갑자기 Failed(Evicted)",
+            "check": "describe node의 Conditions"
+          },
+          {
+            "symptom": "클러스터 DNS",
+            "cause": "외부 이름 조회마다 헛질의 여러 번",
+            "check": "파드의 `/etc/resolv.conf`"
+          },
+          {
+            "symptom": "컨트롤 플레인과 etcd",
+            "cause": "배포·스케일·교체가 멈춤(기존 파드는 계속 돎)",
+            "check": "API 서버 응답, etcd 경고 로그"
+          },
+          {
+            "symptom": "쿼터와 용량",
+            "cause": "늘어나야 할 때 늘지 못함",
+            "check": "오토스케일러 이벤트, describe deployment"
           }
         ]
       },
@@ -122,6 +148,36 @@
             "tone": "accent"
           }
         ]
+      },
+      {
+        "type": "layers",
+        "title": "컨테이너의 실체: 커널에게는 평범한 프로세스",
+        "items": [
+          {
+            "tag": "namespace",
+            "label": "볼 수 있는 것을 나눔",
+            "sub": "PID, 네트워크, 마운트, UTS, IPC, 사용자, cgroup, 시간",
+            "tone": "accent"
+          },
+          {
+            "tag": "cgroup",
+            "label": "쓸 수 있는 양을 제한",
+            "sub": "`cpu.max`, `memory.max`, `pids.max`, `io.max`",
+            "tone": "accent"
+          },
+          {
+            "tag": "프로세스",
+            "label": "노드의 `ps`에도 보임",
+            "sub": "번호만 다름. `/proc/<PID>/ns/`로 소속 확인"
+          },
+          {
+            "tag": "커널",
+            "label": "노드에 하나, 모두가 공유",
+            "sub": "커널 버그와 설정을 모든 컨테이너가 함께 겪음",
+            "tone": "warn"
+          }
+        ],
+        "caption": "`pids.max`에 닿으면 CPU와 메모리가 남아도 스레드와 프로세스를 만들지 못합니다. 한도도 하나의 자원으로 봅니다."
       }
     ],
     "s15-2": [
@@ -176,6 +232,36 @@
           }
         ],
         "caption": "관리형은 비싸 보이지만 사람의 운영 시간을 아낍니다. 작은 팀일수록 DB, 큐, 캐시는 관리형으로."
+      },
+      {
+        "type": "triage",
+        "title": "확장하는 순간에만 보이는 한도",
+        "heads": [
+          "보이는 것",
+          "뜻",
+          "대응"
+        ],
+        "rows": [
+          {
+            "symptom": "AZ 하나가 멈춤",
+            "cause": "용량의 1/3이 사라지고 남은 서버가 전부 받음",
+            "check": "남은 AZ가 감당할 만큼 미리 띄워 둠(3 AZ면 AZ마다 50%)",
+            "tone": "warn"
+          },
+          {
+            "symptom": "`InstanceLimitExceeded`",
+            "cause": "계정의 리전별 인스턴스 수 한도",
+            "check": "한도 상향 요청, 최대 확장 규모와 미리 비교",
+            "tone": "bad"
+          },
+          {
+            "symptom": "`InsufficientInstanceCapacity`",
+            "cause": "그 AZ에 그 종류의 재고가 없음",
+            "check": "재시도, 수를 줄임, AZ 미지정, 다른 인스턴스 종류",
+            "tone": "bad"
+          }
+        ],
+        "caption": "장애 때 새로 띄우는 일은 클라우드의 관리 기능에 기대므로, 복구가 \"새로 만들기\"에 의존하지 않게 합니다."
       }
     ],
     "s15-3": [
@@ -245,7 +331,7 @@
           },
           {
             "label": "이미지",
-            "sub": "앱+런타임+라이브러리, 레이어로 쌓임",
+            "sub": "읽기 전용 레이어로 쌓임. 뒤에서 지워도 줄지 않음",
             "edge": "push",
             "tone": "accent"
           },
@@ -256,7 +342,7 @@
           },
           {
             "label": "컨테이너",
-            "sub": "이미지를 실행한 프로세스"
+            "sub": "이미지 위에 얇은 쓰기 계층. 컨테이너와 함께 사라짐"
           }
         ],
         "caption": "개발, 테스트, 운영이 같은 이미지를 써서 \"내 컴퓨터에서는 되는데\"를 없앱니다."
@@ -283,6 +369,40 @@
             "title": "태그는 커밋 해시·버전",
             "body": "`latest` 대신",
             "tone": "ok"
+          }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "컨테이너의 1번 프로세스(PID 1) 문제",
+        "heads": [
+          "보이는 것",
+          "이유",
+          "확인과 조치"
+        ],
+        "rows": [
+          {
+            "symptom": "종료가 늘 30초, 종료 코드 137",
+            "cause": "핸들러 없는 SIGTERM은 1번에게 전달되지 않음",
+            "check": "앱에 SIGTERM 핸들러. 143이면 신호는 받은 것",
+            "tone": "bad"
+          },
+          {
+            "symptom": "앱이 신호를 못 받음",
+            "cause": "셸 형식 `ENTRYPOINT`: `/bin/sh -c`가 1번",
+            "check": "`ps -ef`로 1번 확인. exec 형식, 스크립트 끝에 `exec`",
+            "tone": "bad"
+          },
+          {
+            "symptom": "`<defunct>`(좀비)가 쌓임",
+            "cause": "고아는 1번에게 입양되는데 1번이 회수하지 않음",
+            "check": "`tini`를 1번으로(`docker run --init`)",
+            "tone": "warn"
+          },
+          {
+            "symptom": "워커가 죽어도 Running",
+            "cause": "컨테이너의 수명은 1번의 수명",
+            "check": "1번이 끝나면 나머지는 모두 SIGKILL"
           }
         ]
       }
@@ -363,7 +483,7 @@
             "tone": "ok"
           }
         ],
-        "caption": "급격한 트래픽에는 `minReplicas`와 여유 노드를 미리 넉넉히 둡니다."
+        "caption": "HPA: 원하는 수 = 올림(현재 수 × 현재 값 / 목표 값). 10% 안쪽 차이는 무시하고, 축소는 300초를 지켜본 뒤. 락이나 풀을 기다리느라 느린 서비스는 CPU가 낮아 늘지 않습니다."
       }
     ],
     "s15-6": [
@@ -391,6 +511,65 @@
             "tone": "warn"
           }
         ]
+      },
+      {
+        "type": "flow",
+        "title": "Service로 보낸 요청이 파드에 닿기까지",
+        "nodes": [
+          {
+            "label": "이름 조회",
+            "sub": "`orders` → CoreDNS → ClusterIP",
+            "edge": "가상 IP로 연결"
+          },
+          {
+            "label": "kube-proxy 규칙",
+            "sub": "노드 커널이 목적지를 파드 IP로 바꿈",
+            "edge": "준비된 파드 중 하나",
+            "tone": "accent"
+          },
+          {
+            "label": "EndpointSlice",
+            "sub": "readiness를 통과한 파드만 들어 있음",
+            "edge": "연결 단위로 한 번"
+          },
+          {
+            "label": "파드",
+            "sub": "오래 쓰는 연결은 처음 고른 파드에 계속 붙음",
+            "tone": "warn"
+          }
+        ],
+        "caption": "목록이 비면 전부 실패합니다. `kubectl get endpointslices -l kubernetes.io/service-name=<서비스>`로 확인합니다."
+      },
+      {
+        "type": "timeline",
+        "title": "`ndots:5`: 외부 이름 하나에 질의 네 번",
+        "items": [
+          {
+            "t": "1",
+            "label": "`api.example.com.<네임스페이스>.svc.cluster.local`",
+            "sub": "없음",
+            "tone": "muted"
+          },
+          {
+            "t": "2",
+            "label": "`api.example.com.svc.cluster.local`",
+            "sub": "없음",
+            "tone": "muted"
+          },
+          {
+            "t": "3",
+            "label": "`api.example.com.cluster.local`",
+            "sub": "없음",
+            "tone": "muted"
+          },
+          {
+            "t": "4",
+            "label": "`api.example.com`",
+            "sub": "이제야 진짜 이름을 물음",
+            "tone": "ok"
+          }
+        ],
+        "caption": "점이 5개보다 적은 이름은 search 목록을 먼저 붙여 봅니다. 파드의 `dnsConfig`에서 `ndots`를 낮춰 줄입니다."
       }
     ],
     "s15-7": [
@@ -415,6 +594,267 @@
           }
         ],
         "caption": "쿠버네티스 설정은 GitOps(Argo CD, Flux)로 Git을 단일 진실 공급원으로 두고 자동 동기화합니다. 콘솔 클릭은 누가 바꿨는지 모르고 재현도 안 됩니다."
+      }
+    ],
+    "s15-8": [
+      {
+        "type": "compare",
+        "title": "한도의 두 얼굴",
+        "cols": [
+          {
+            "title": "CPU limit",
+            "sub": "압축 가능: 덜 주면 느려질 뿐",
+            "points": [
+              "주기(기본 100ms)마다 쿼터만큼만 실행",
+              "다 쓰면 다음 주기까지 **멈춤**",
+              "스레드가 많으면 쿼터가 순식간에 바닥",
+              "평균은 낮은데 p99만 튐"
+            ],
+            "foot": "확인: `cpu.stat`의 `nr_throttled`",
+            "tone": "warn"
+          },
+          {
+            "title": "메모리 limit",
+            "sub": "압축 불가: 모자라면 누군가 죽음",
+            "points": [
+              "닿으면 컨테이너 안에서 프로세스 하나를 죽임",
+              "1번이 죽으면 재시작: **OOMKilled**, 137",
+              "워커만 죽으면 Running인 채 조용히 사라짐",
+              "페이지 캐시, 메모리 볼륨도 셈에 포함"
+            ],
+            "foot": "확인: describe pod, `memory.events`의 `oom_kill`",
+            "tone": "bad"
+          }
+        ],
+        "caption": "`memory: 400m`은 0.4바이트입니다. `400Mi`로 적습니다."
+      },
+      {
+        "type": "layers",
+        "title": "QoS 등급: 자원이 모자랄 때 밀려나는 순서",
+        "items": [
+          {
+            "tag": "먼저",
+            "label": "BestEffort",
+            "sub": "CPU와 메모리에 아무 값도 없음",
+            "tone": "bad"
+          },
+          {
+            "tag": "다음",
+            "label": "Burstable",
+            "sub": "값이 하나라도 있음. requests를 넘겨 쓰는 중이면 먼저",
+            "tone": "warn"
+          },
+          {
+            "tag": "나중",
+            "label": "Guaranteed",
+            "sub": "모든 컨테이너의 requests와 limits가 같음",
+            "tone": "ok"
+          }
+        ],
+        "caption": "등급은 파드가 만들어질 때 정해지고 바뀌지 않습니다."
+      },
+      {
+        "type": "flow",
+        "title": "노드 압박 축출",
+        "dir": "v",
+        "nodes": [
+          {
+            "label": "노드가 문턱을 넘음",
+            "sub": "남은 메모리 100Mi 미만, 디스크 여유 10% 미만 등(리눅스 기본)",
+            "edge": "kubelet이 감지",
+            "tone": "warn"
+          },
+          {
+            "label": "먼저 치울 것을 치움",
+            "sub": "쓰지 않는 이미지 삭제",
+            "edge": "그래도 모자라면"
+          },
+          {
+            "label": "파드를 내보냄(Failed)",
+            "sub": "requests를 넘겨 쓰는 파드 → 우선순위 낮은 파드 → 더 많이 넘긴 파드",
+            "edge": "PDB와 유예 시간을 지키지 않음",
+            "tone": "bad"
+          },
+          {
+            "label": "노드에 압박 상태 표시",
+            "sub": "`MemoryPressure`, `DiskPressure`, `PIDPressure`. 새 파드가 오지 않음"
+          }
+        ],
+        "caption": "requests를 실제 사용량에 맞게 적어 두는 것이 가장 확실한 방어입니다."
+      }
+    ],
+    "s15-9": [
+      {
+        "type": "triage",
+        "title": "배치: Pending을 가르는 법",
+        "heads": [
+          "원인",
+          "구별하는 법",
+          "조치"
+        ],
+        "rows": [
+          {
+            "symptom": "requests 합이 노드 여유를 넘음",
+            "cause": "Events의 `insufficient cpu`, `insufficient memory`",
+            "check": "노드 추가, 부풀린 requests 조정"
+          },
+          {
+            "symptom": "파드 하나가 어떤 노드보다 큼",
+            "cause": "노드를 늘려도 계속 Pending",
+            "check": "requests를 줄이거나 더 큰 노드"
+          },
+          {
+            "symptom": "taint, nodeSelector, AZ 분산 제약",
+            "cause": "조건에 맞는 노드가 없음",
+            "check": "toleration, 라벨, `whenUnsatisfiable` 확인"
+          },
+          {
+            "symptom": "네임스페이스 쿼터",
+            "cause": "Pending조차 아니고 파드가 아예 없음",
+            "check": "describe로 Deployment와 ReplicaSet 이벤트(403)",
+            "tone": "bad"
+          },
+          {
+            "symptom": "노드가 죽음",
+            "cause": "파드가 5분쯤 그 노드에 묶여 있음",
+            "check": "기본 toleration 300초. replicas 여유로 버팀",
+            "tone": "warn"
+          }
+        ],
+        "caption": "스케줄러는 실제 사용량이 아니라 requests의 합을 봅니다."
+      },
+      {
+        "type": "compare",
+        "title": "프로브 세 가지 (기본: 10초마다, 1초 안에, 3번 연속 실패)",
+        "cols": [
+          {
+            "title": "startup",
+            "sub": "뜨는 데 오래 걸리는 앱",
+            "points": [
+              "통과할 때까지 나머지 둘을 멈춤",
+              "끝내 실패하면 재시작"
+            ]
+          },
+          {
+            "title": "liveness",
+            "sub": "실패하면 **재시작**",
+            "points": [
+              "재시작으로 고쳐지는 상태만 검사",
+              "DB, 외부 API를 보게 하지 않음",
+              "부하 → 1초 초과 → 재시작 → 남은 파드에 부하"
+            ],
+            "foot": "잘못 쓰면 느려짐이 전체 재시작으로 번짐",
+            "tone": "bad"
+          },
+          {
+            "title": "readiness",
+            "sub": "실패하면 목록에서 **뺌**",
+            "points": [
+              "사는 내내 계속 검사",
+              "이 파드만의 사정을 담음",
+              "의존성을 넣으면 모든 파드가 동시에 빠짐"
+            ],
+            "tone": "warn"
+          }
+        ]
+      },
+      {
+        "type": "seq",
+        "title": "종료: 두 가지가 동시에 시작된다",
+        "actors": [
+          "컨트롤 플레인",
+          "kubelet",
+          "1번 프로세스",
+          "Service 목록"
+        ],
+        "steps": [
+          {
+            "from": "컨트롤 플레인",
+            "to": "kubelet",
+            "label": "파드 삭제(유예 30초 시작)"
+          },
+          {
+            "from": "컨트롤 플레인",
+            "to": "Service 목록",
+            "label": "준비 안 됨으로 변경",
+            "dashed": true
+          },
+          {
+            "from": "kubelet",
+            "to": "1번 프로세스",
+            "label": "preStop 실행 후 SIGTERM"
+          },
+          {
+            "note": "목록 반영 전 몇 초간 새 요청이 올 수 있음",
+            "at": "Service 목록",
+            "tone": "warn"
+          },
+          {
+            "from": "1번 프로세스",
+            "to": "1번 프로세스",
+            "label": "진행 중인 요청 마무리"
+          },
+          {
+            "from": "kubelet",
+            "to": "1번 프로세스",
+            "label": "유예 만료 시 SIGKILL",
+            "tone": "bad"
+          }
+        ],
+        "caption": "SIGTERM은 1번 프로세스에게 갑니다. 앱이 1번이 아니거나 핸들러가 없으면 유예 시간을 꽉 채우고 강제 종료됩니다."
+      }
+    ],
+    "s15-10": [
+      {
+        "type": "branch",
+        "title": "컨트롤 플레인이 멈추면",
+        "from": {
+          "label": "API 서버, etcd 정지",
+          "tone": "bad"
+        },
+        "to": [
+          {
+            "label": "멈추는 것",
+            "sub": "배포, 스케일, 죽은 파드 교체, 설정 변경",
+            "tone": "bad"
+          },
+          {
+            "label": "계속 도는 것",
+            "sub": "이미 떠 있는 파드와 Service(API에 의존하지 않는 한)",
+            "tone": "ok"
+          },
+          {
+            "label": "위험해지는 순간",
+            "sub": "그 사이 노드가 죽거나 트래픽이 늘 때",
+            "tone": "warn"
+          }
+        ],
+        "caption": "처음에는 조용합니다. 버티는 힘은 미리 띄워 둔 여유에서 나옵니다."
+      },
+      {
+        "type": "cards",
+        "title": "etcd에서 볼 것",
+        "items": [
+          {
+            "title": "과반수",
+            "body": "3대면 1대, 5대면 2대 고장까지. 과반을 잃으면 쓰기 정지",
+            "tone": "accent"
+          },
+          {
+            "title": "디스크 지연",
+            "body": "`apply entries took too long`, `failed to send out heartbeat on time`. fsync p99 10ms 아래",
+            "tone": "warn"
+          },
+          {
+            "title": "저장 한도",
+            "body": "기본 2GB. 넘으면 `mvcc: database space exceeded`로 쓰기 거절 → 압축, 조각 모음, 경보 해제",
+            "tone": "bad"
+          },
+          {
+            "title": "백업",
+            "body": "클러스터의 모든 선언이 여기에만 있음"
+          }
+        ]
       }
     ],
     "practice": [
@@ -484,6 +924,23 @@
             "symptom": "`Running`인데 트래픽 없음",
             "cause": "readiness 실패",
             "check": "`/readyz`가 무엇을 확인하는지"
+          },
+          {
+            "symptom": "`Failed`(Evicted)",
+            "cause": "노드 자원이 모자라 kubelet이 내보냄",
+            "check": "describe node의 Conditions. requests를 실제에 맞춤",
+            "tone": "bad"
+          },
+          {
+            "symptom": "`Terminating`에서 멈춤",
+            "cause": "종료 신호를 못 받았거나 finalizer가 안 풀림",
+            "check": "유예 뒤 사라지면 1번 프로세스 문제, 계속 남으면 finalizer"
+          },
+          {
+            "symptom": "`Running`인데 느림",
+            "cause": "CPU 한도에 걸려 멈췄다 이어짐",
+            "check": "`cpu.stat`의 `nr_throttled`",
+            "tone": "warn"
           }
         ]
       },

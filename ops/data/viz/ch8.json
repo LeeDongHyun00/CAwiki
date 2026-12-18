@@ -8,34 +8,117 @@
         "dir": "v",
         "title": "요청이 앱 서버 안으로 들어가는 길",
         "nodes": [
-          { "label": "로드밸런서", "tone": "muted" },
-          { "label": "리버스 프록시·웹 서버 (Nginx)", "sub": "TLS 종료, 정적 파일, 압축, 뒤로 넘기기 (8.1, 8.2)", "edge": "유지 연결(keep-alive)" },
-          { "label": "요청 대기열", "sub": "앱 서버 프로세스 (8.3)" },
-          { "label": "스레드 풀 또는 이벤트 루프", "tone": "accent" },
-          { "label": "라우팅 → 미들웨어 → 핸들러" }
+          {
+            "label": "로드밸런서",
+            "tone": "muted"
+          },
+          {
+            "label": "리버스 프록시·웹 서버 (Nginx)",
+            "sub": "TLS 종료, 정적 파일, 압축, 뒤로 넘기기 (8.1, 8.2)",
+            "edge": "유지 연결(keep-alive)"
+          },
+          {
+            "label": "요청 대기열",
+            "sub": "스레드가 차면 연결 대기 → OS 큐 → 거부 (8.3)",
+            "tone": "warn"
+          },
+          {
+            "label": "스레드 풀 또는 이벤트 루프",
+            "tone": "accent"
+          },
+          {
+            "label": "라우팅 → 미들웨어 → 핸들러"
+          }
         ],
         "caption": "서버는 아무것도 기억하지 않는다(무상태): 그래야 여러 대로 늘릴 수 있다 (8.4)."
       },
       {
         "type": "branch",
         "title": "핸들러가 기다리는 곳",
-        "from": { "label": "핸들러", "sub": "대부분의 시간은 기다림" },
+        "from": {
+          "label": "핸들러",
+          "sub": "대부분의 시간은 기다림"
+        },
         "to": [
-          { "edge": "DB 연결 풀", "label": "DB", "tone": "accent" },
-          { "edge": "HTTP 클라이언트 풀", "label": "외부 API" },
-          { "edge": "캐시 클라이언트", "label": "캐시" }
+          {
+            "edge": "DB 연결 풀",
+            "label": "DB",
+            "tone": "accent"
+          },
+          {
+            "edge": "HTTP 클라이언트 풀",
+            "label": "외부 API"
+          },
+          {
+            "edge": "캐시 클라이언트",
+            "label": "캐시"
+          },
+          {
+            "edge": "한 번에 하나만",
+            "label": "코드 안의 락",
+            "tone": "warn"
+          },
+          {
+            "edge": "스레드가 없음",
+            "label": "요청 대기열",
+            "tone": "warn"
+          }
         ]
       },
       {
         "type": "triage",
         "title": "부품별 고장 증상과 확인",
-        "heads": ["고장 나면 보이는 것", "부품: 하는 일", "확인"],
+        "heads": [
+          "고장 나면 보이는 것",
+          "부품: 하는 일",
+          "확인"
+        ],
         "rows": [
-          { "symptom": "502, 504, 앱 로그에는 흔적 없음", "cause": "**리버스 프록시**: 받아서 뒤로 넘김 (8.1, 8.2)", "check": "프록시 오류 로그, 양쪽 타임아웃", "tone": "bad" },
-          { "symptom": "CPU는 한가한데 응답 없음", "cause": "**스레드 풀**: 동시 처리 수 (8.3)", "check": "스레드 덤프, 풀 사용률", "tone": "warn" },
-          { "symptom": "연결을 얻으려 기다리다 타임아웃", "cause": "**연결 풀**: DB·외부 연결 재사용 (8.3)", "check": "풀 대기 시간, 활성 연결 수", "tone": "warn" },
-          { "symptom": "클라이언트 오류, 버전 불일치", "cause": "**API 설계**: 요청·응답의 약속 (8.5)", "check": "4xx 비율, 경로별 오류" },
-          { "symptom": "429, 401이 한꺼번에", "cause": "**API 게이트웨이**: 인증·제한·라우팅 (8.6)", "check": "게이트웨이 로그, 제한 설정" }
+          {
+            "symptom": "502, 504, 앱 로그에는 흔적 없음",
+            "cause": "**리버스 프록시**: 받아서 뒤로 넘김 (8.1, 8.2)",
+            "check": "프록시 오류 로그, 양쪽 타임아웃",
+            "tone": "bad"
+          },
+          {
+            "symptom": "CPU는 한가한데 응답 없음",
+            "cause": "**스레드 풀**: 동시 처리 수 (8.3)",
+            "check": "스레드 덤프, 풀 사용률",
+            "tone": "warn"
+          },
+          {
+            "symptom": "연결을 얻으려 기다리다 타임아웃",
+            "cause": "**연결 풀**: DB·외부 연결 재사용 (8.3)",
+            "check": "풀 대기 시간, 활성 연결 수",
+            "tone": "warn"
+          },
+          {
+            "symptom": "클라이언트 오류, 버전 불일치",
+            "cause": "**API 설계**: 요청·응답의 약속 (8.5)",
+            "check": "4xx 비율, 경로별 오류"
+          },
+          {
+            "symptom": "429, 401이 한꺼번에",
+            "cause": "**API 게이트웨이**: 인증·제한·라우팅 (8.6)",
+            "check": "게이트웨이 로그, 제한 설정"
+          },
+          {
+            "symptom": "처리 시간은 그대로인데 응답만 느림, 499·504",
+            "cause": "**요청 대기열**: 손이 빌 때까지 세워 둠 (8.3)",
+            "check": "프록시가 잰 시간 − 앱이 잰 시간",
+            "tone": "warn"
+          },
+          {
+            "symptom": "CPU·메모리·DB 모두 한가한데 처리량이 안 오름",
+            "cause": "**락과 이벤트 루프**: 한 번에 하나만 (8.1, 8.3)",
+            "check": "스레드 덤프의 `BLOCKED`, 이벤트 루프 지연",
+            "tone": "bad"
+          },
+          {
+            "symptom": "배포할 때마다 502, 끊긴 연결",
+            "cause": "**종료 절차**: 하던 요청을 마치고 내려감 (8.4)",
+            "check": "종료 신호 처리, 유예 시간"
+          }
         ],
         "caption": "외워 둘 한 줄: 앱 서버는 대부분의 시간을 계산이 아니라 기다림에 씁니다. 그래서 풀의 크기와 타임아웃이 앱 서버의 건강을 정합니다."
       }
@@ -48,15 +131,91 @@
           {
             "title": "웹 서버",
             "sub": "Nginx, Apache, Envoy, Caddy",
-            "points": ["정적 파일 제공", "TLS 종료", "리버스 프록시", "압축, 요청 제한"],
+            "points": [
+              "정적 파일 제공",
+              "TLS 종료",
+              "리버스 프록시",
+              "압축, 요청 제한"
+            ],
             "foot": "강점: 적은 자원으로 수만 연결"
           },
           {
             "title": "애플리케이션 서버(WAS)",
             "sub": "Spring Boot(내장 Tomcat), Node.js, Django, Gin",
             "tone": "accent",
-            "points": ["비즈니스 로직 실행", "DB 조회", "동적 응답 생성"],
+            "points": [
+              "비즈니스 로직 실행",
+              "DB 조회",
+              "동적 응답 생성"
+            ],
             "foot": "강점: 복잡한 로직"
+          }
+        ]
+      },
+      {
+        "type": "compare",
+        "title": "동시성 모델마다 막히는 모양이 다르다",
+        "cols": [
+          {
+            "title": "요청당 스레드",
+            "sub": "Tomcat, Spring MVC 기본",
+            "points": [
+              "요청이 끝날 때까지 스레드 하나",
+              "한도: 스레드 풀 크기",
+              "뒤쪽이 느리면 스레드가 전부 묶임"
+            ],
+            "foot": "고장: 스레드 고갈 (CPU는 한가)",
+            "tone": "warn"
+          },
+          {
+            "title": "미리 띄운 프로세스",
+            "sub": "prefork",
+            "points": [
+              "요청이 끝날 때까지 프로세스 하나",
+              "한도가 훨씬 낮음",
+              "앞에 버퍼링 프록시가 필요"
+            ],
+            "foot": "고장: 느린 클라이언트가 손을 차지"
+          },
+          {
+            "title": "이벤트 루프",
+            "sub": "Nginx, Node.js",
+            "points": [
+              "소켓 하나와 약간의 메모리",
+              "연결 수는 넉넉함",
+              "콜백 하나가 길면 전부 멈춤"
+            ],
+            "foot": "고장: 루프 막힘 (무관한 요청까지 느림)",
+            "tone": "bad"
+          }
+        ]
+      },
+      {
+        "type": "cards",
+        "title": "이벤트 루프를 막는 것",
+        "items": [
+          {
+            "title": "동기 API",
+            "body": "파일 동기 읽기, 동기 암호화·압축, 동기 자식 프로세스",
+            "tone": "bad"
+          },
+          {
+            "title": "큰 JSON",
+            "body": "수십 MB의 파싱·직렬화는 1초 안팎"
+          },
+          {
+            "title": "폭발하는 정규식",
+            "body": "입력에 따라 실행 시간이 폭증 (ReDoS)",
+            "tone": "warn"
+          },
+          {
+            "title": "제한 없는 계산",
+            "body": "입력 크기에 상한을 두지 않은 반복"
+          },
+          {
+            "title": "확인과 대응",
+            "body": "이벤트 루프 지연을 지표로. 일을 나누거나 작업 스레드·프로세스로 넘김",
+            "tone": "ok"
           }
         ]
       }
@@ -66,19 +225,94 @@
         "type": "compare",
         "title": "누구 편에 서는가",
         "cols": [
-          { "title": "포워드 프록시", "sub": "클라이언트 쪽", "points": ["클라이언트를 대신해 외부에 요청", "예: 회사 내부망의 인터넷 프록시"], "tone": "muted" },
-          { "title": "리버스 프록시", "sub": "서버 쪽", "points": ["서버를 대신해 요청을 받음", "클라이언트는 뒤의 서버를 모름"], "tone": "accent" }
+          {
+            "title": "포워드 프록시",
+            "sub": "클라이언트 쪽",
+            "points": [
+              "클라이언트를 대신해 외부에 요청",
+              "예: 회사 내부망의 인터넷 프록시"
+            ],
+            "tone": "muted"
+          },
+          {
+            "title": "리버스 프록시",
+            "sub": "서버 쪽",
+            "points": [
+              "서버를 대신해 요청을 받음",
+              "클라이언트는 뒤의 서버를 모름"
+            ],
+            "tone": "accent"
+          }
         ]
       },
       {
         "type": "branch",
         "title": "Nginx 설정이 하는 일",
-        "from": { "label": "`listen 443 ssl http2`", "sub": "`server_name shop.example.com`, 인증서로 TLS 종료" },
+        "from": {
+          "label": "`listen 443 ssl http2`",
+          "sub": "`server_name shop.example.com`, 인증서로 TLS 종료"
+        },
         "to": [
-          { "edge": "`location /static/`", "label": "`/var/www`에서 직접", "sub": "`expires 30d`" },
-          { "edge": "`location /` → `proxy_pass`", "label": "`upstream app`", "sub": "10.0.2.11:8080, 10.0.2.12:8080, `keepalive 64`", "tone": "accent" }
+          {
+            "edge": "`location /static/`",
+            "label": "`/var/www`에서 직접",
+            "sub": "`expires 30d`"
+          },
+          {
+            "edge": "`location /` → `proxy_pass`",
+            "label": "`upstream app`",
+            "sub": "10.0.2.11:8080, 10.0.2.12:8080, `keepalive 64`",
+            "tone": "accent"
+          }
         ],
         "caption": "Host와 X-Forwarded-For를 넘기고 `proxy_read_timeout 30s`. 그 밖에 압축, 캐싱, 느린 클라이언트 버퍼링, 요청 크기 제한, 접근 로그도 맡습니다."
+      },
+      {
+        "type": "matrix",
+        "title": "프록시가 적지 않아도 하는 일 (Nginx 기본값)",
+        "headers": [
+          "하는 일",
+          "기본값",
+          "운영에서의 의미"
+        ],
+        "rows": [
+          [
+            "연결 타임아웃",
+            "60초",
+            "죽은 서버를 60초 기다림. 내부망이면 몇 초로"
+          ],
+          [
+            "읽기 타임아웃",
+            "60초",
+            "읽기 사이의 간격. 전체 시간 제한이 아님. 넘으면 504"
+          ],
+          [
+            "다음 서버로 넘기기",
+            "`error timeout`",
+            "횟수 제한 없음. 멱등하지 않은 요청은 보낸 뒤엔 안 넘김"
+          ],
+          [
+            "요청·응답 버퍼링",
+            "켜짐",
+            "느린 클라이언트가 앱의 손을 붙잡지 못하게. 스트리밍은 몰아서 나감"
+          ],
+          [
+            "본문 크기 제한",
+            "1MB",
+            "넘으면 앱에 닿기 전에 413"
+          ],
+          [
+            "헤더 크기 제한",
+            "8KB × 4",
+            "한 줄이 넘으면 400. 큰 쿠키·토큰"
+          ],
+          [
+            "클라이언트가 끊으면",
+            "뒤 연결도 닫음",
+            "접근 로그에 499"
+          ]
+        ],
+        "caption": "HUP 신호로 설정을 다시 읽으면 새 워커를 띄우고 옛 워커는 하던 요청만 마치고 끝납니다."
       }
     ],
     "s8-3": [
@@ -86,20 +320,116 @@
         "type": "layers",
         "title": "계층형 구조",
         "items": [
-          { "tag": "1", "label": "Controller (프레젠테이션)", "sub": "HTTP 요청 받기, 입력 검증, 응답 변환" },
-          { "tag": "2", "label": "Service (비즈니스 로직)", "sub": "\"주문하기\", \"재고 차감\", 트랜잭션 경계", "tone": "accent" },
-          { "tag": "3", "label": "Repository (데이터 접근)", "sub": "DB와 외부 저장소 호출" }
+          {
+            "tag": "1",
+            "label": "Controller (프레젠테이션)",
+            "sub": "HTTP 요청 받기, 입력 검증, 응답 변환"
+          },
+          {
+            "tag": "2",
+            "label": "Service (비즈니스 로직)",
+            "sub": "\"주문하기\", \"재고 차감\", 트랜잭션 경계",
+            "tone": "accent"
+          },
+          {
+            "tag": "3",
+            "label": "Repository (데이터 접근)",
+            "sub": "DB와 외부 저장소 호출"
+          }
         ]
       },
       {
         "type": "cards",
-        "title": "운영 관점 자원",
+        "title": "운영 관점 자원: 기다림이 생기는 곳",
         "items": [
-          { "title": "스레드 풀", "body": "동시 처리 요청 수 (Tomcat 기본 200)" },
-          { "title": "DB 커넥션 풀", "body": "HikariCP 등. 넘치면 대기. 서버 수 × 풀 크기 ≤ DB 최대 연결 수" },
-          { "title": "타임아웃", "body": "없으면 느린 외부 API 하나가 스레드를 전부 붙잡아 서버 전체가 멈춤", "tone": "bad" },
-          { "title": "힙 메모리와 GC", "body": "JVM의 Stop-the-world 멈춤이 지연 원인", "tone": "warn" }
-        ]
+          {
+            "tag": "줄",
+            "title": "요청 대기열",
+            "body": "스레드(Tomcat 기본 200)가 차면 연결 대기(8192) → OS 큐(100) → 거부. 오류 없이 느려짐",
+            "tone": "warn"
+          },
+          {
+            "tag": "풀",
+            "title": "DB 커넥션 풀",
+            "body": "HikariCP 기본 10개, 30초 대기 뒤 예외. 서버 수 × 풀 크기 ≤ DB 최대 연결 수",
+            "tone": "accent"
+          },
+          {
+            "tag": "교착",
+            "title": "풀 안에서 풀을 기다림",
+            "body": "최소 풀 크기 = 스레드 수 × (동시에 쥐는 연결 수 − 1) + 1. 같은 스레드 풀에 맡기고 기다려도 교착",
+            "tone": "bad"
+          },
+          {
+            "tag": "락",
+            "title": "코드 안의 락",
+            "body": "한 번에 한 스레드만. 그 안에서 느린 일이 생기면 전부 줄을 섬",
+            "tone": "warn"
+          },
+          {
+            "tag": "마감",
+            "title": "타임아웃",
+            "body": "없으면 느린 외부 API 하나가 스레드를 전부 붙잡음. 바깥 층이 안쪽보다 길게, 남은 시간을 넘겨줌",
+            "tone": "bad"
+          },
+          {
+            "tag": "거절",
+            "title": "과부하",
+            "body": "줄 세우지 말고 일을 시작하기 전에 503. 대기열은 스레드 풀의 절반 이하"
+          },
+          {
+            "tag": "정지",
+            "title": "힙 메모리와 GC",
+            "body": "JVM의 Stop-the-world 멈춤이 지연 원인",
+            "tone": "muted"
+          }
+        ],
+        "caption": "풀 대기는 락 대기와 같은 종류의 소프트웨어적 대기입니다. CPU도 DB도 한가한데 응답 시간만 깁니다."
+      },
+      {
+        "type": "triage",
+        "title": "자원은 한가한데 느리다: 무엇을 기다리나",
+        "heads": [
+          "가르는 증거",
+          "기다리는 것",
+          "확인"
+        ],
+        "rows": [
+          {
+            "symptom": "앱이 잰 시간은 짧고 프록시가 잰 시간은 김",
+            "cause": "요청 대기열",
+            "check": "바쁜 스레드 수가 최대인가"
+          },
+          {
+            "symptom": "활성 연결 수 최대, 대기 스레드 있음",
+            "cause": "커넥션 풀",
+            "check": "획득 대기 시간, 연결을 오래 쥔 쿼리·트랜잭션",
+            "tone": "warn"
+          },
+          {
+            "symptom": "스레드 여럿이 `BLOCKED`로 같은 자리",
+            "cause": "코드 안의 락",
+            "check": "`jcmd <PID> Thread.print -l`을 몇 초 간격으로",
+            "tone": "warn"
+          },
+          {
+            "symptom": "스레드 여럿이 소켓 읽기에서 멈춤",
+            "cause": "뒤쪽 응답 (외부 API, DB)",
+            "check": "의존 대상별 응답 시간, 타임아웃 유무"
+          },
+          {
+            "symptom": "느린 요청 하나와 함께 무관한 요청도 느림",
+            "cause": "이벤트 루프 막힘",
+            "check": "이벤트 루프 지연, 동기 호출"
+          },
+          {
+            "symptom": "CPU 0%, 오류 없음, 응답 없음",
+            "cause": "교착",
+            "check": "서로를 기다리는 스레드, 풀 안에서 풀을 기다리는 작업",
+            "tone": "bad"
+          }
+        ],
+        "caption": "먼저 스레드 덤프를 뜹니다. 스레드들이 어디에 서 있는지가 답입니다."
       }
     ],
     "s8-4": [
@@ -107,18 +437,76 @@
         "type": "compare",
         "title": "상태를 어디에 두나",
         "cols": [
-          { "title": "서버 메모리·로컬 디스크", "tone": "bad", "points": ["세션, 업로드 파일을 서버에", "다른 서버로 가면 없음"] },
-          { "title": "외부 저장소", "sub": "Redis, DB, 객체 스토리지", "tone": "ok", "points": ["어떤 서버가 받아도 같은 결과", "서버를 언제든 추가·제거"] }
+          {
+            "title": "서버 메모리·로컬 디스크",
+            "tone": "bad",
+            "points": [
+              "세션, 업로드 파일을 서버에",
+              "다른 서버로 가면 없음"
+            ]
+          },
+          {
+            "title": "외부 저장소",
+            "sub": "Redis, DB, 객체 스토리지",
+            "tone": "ok",
+            "points": [
+              "어떤 서버가 받아도 같은 결과",
+              "서버를 언제든 추가·제거"
+            ]
+          }
         ]
       },
       {
         "type": "cards",
         "title": "12-Factor App 지침",
         "items": [
-          { "title": "설정은 환경 변수로" },
-          { "title": "로그는 표준 출력으로" },
-          { "title": "프로세스는 무상태로", "tone": "accent" },
-          { "title": "빠른 시작과 우아한 종료" }
+          {
+            "title": "설정은 환경 변수로"
+          },
+          {
+            "title": "로그는 표준 출력으로"
+          },
+          {
+            "title": "프로세스는 무상태로",
+            "tone": "accent"
+          },
+          {
+            "title": "빠른 시작과 우아한 종료"
+          }
+        ]
+      },
+      {
+        "type": "timeline",
+        "title": "우아한 종료의 순서",
+        "items": [
+          {
+            "t": "1",
+            "label": "SIGTERM을 받는다",
+            "sub": "쿠버네티스는 주 프로세스에 보내고 유예 시간(기본 30초)을 줌"
+          },
+          {
+            "t": "2",
+            "label": "새 일을 받지 않는다",
+            "sub": "readiness 실패 응답, 듣는 소켓 닫기",
+            "tone": "accent"
+          },
+          {
+            "t": "3",
+            "label": "하던 요청을 마친다",
+            "sub": "이미 받은 요청은 끝까지 응답"
+          },
+          {
+            "t": "4",
+            "label": "유지 연결을 정리한다",
+            "sub": "`Connection: close` 또는 GOAWAY. 빠뜨리면 502",
+            "tone": "warn"
+          },
+          {
+            "t": "5",
+            "label": "유예 시간 안에 끝낸다",
+            "sub": "넘으면 SIGKILL. 가장 긴 요청이 유예보다 길면 매번 끊김",
+            "tone": "bad"
+          }
         ]
       }
     ],
@@ -127,30 +515,80 @@
         "type": "cmds",
         "title": "REST: 자원은 URL, 행위는 메서드",
         "items": [
-          { "cmd": "GET    /users/42", "what": "사용자 조회" },
-          { "cmd": "POST   /users", "what": "사용자 생성" },
-          { "cmd": "PATCH  /users/42", "what": "일부 수정" },
-          { "cmd": "GET    /users/42/orders", "what": "그 사용자의 주문 목록" }
+          {
+            "cmd": "GET    /users/42",
+            "what": "사용자 조회"
+          },
+          {
+            "cmd": "POST   /users",
+            "what": "사용자 생성"
+          },
+          {
+            "cmd": "PATCH  /users/42",
+            "what": "일부 수정"
+          },
+          {
+            "cmd": "GET    /users/42/orders",
+            "what": "그 사용자의 주문 목록"
+          }
         ]
       },
       {
         "type": "compare",
         "title": "API 방식",
         "cols": [
-          { "title": "REST + JSON", "points": ["단순, 보편적", "캐시에 유리"], "foot": "공개 API, 웹·앱 백엔드" },
-          { "title": "GraphQL", "points": ["필요한 필드만 골라 요청"], "foot": "화면이 다양한 프론트엔드" },
-          { "title": "gRPC", "points": ["바이너리, 스키마 강제", "빠름, 스트리밍"], "foot": "내부 서비스 간 통신" }
+          {
+            "title": "REST + JSON",
+            "points": [
+              "단순, 보편적",
+              "캐시에 유리"
+            ],
+            "foot": "공개 API, 웹·앱 백엔드"
+          },
+          {
+            "title": "GraphQL",
+            "points": [
+              "필요한 필드만 골라 요청",
+              "요청 하나의 비용을 클라이언트가 정함",
+              "깊이·폭·비용 상한이 필요"
+            ],
+            "foot": "화면이 다양한 프론트엔드"
+          },
+          {
+            "title": "gRPC",
+            "points": [
+              "바이너리, 스키마 강제",
+              "빠름, 스트리밍",
+              "마감 시간이 기본으로 없음"
+            ],
+            "foot": "내부 서비스 간 통신"
+          }
         ]
       },
       {
         "type": "cards",
         "title": "대규모 API 설계 요소",
         "items": [
-          { "title": "커서 페이지네이션", "body": "`OFFSET`은 뒤로 갈수록 느림. 마지막 ID 기준으로" },
-          { "title": "버전 관리", "body": "`/v1`, `/v2`. 필드 추가는 OK, 삭제·의미 변경은 새 버전" },
-          { "title": "에러 형식 통일", "body": "상태 코드 + 기계용 에러 코드 + 사람용 메시지" },
-          { "title": "요청 제한", "body": "사용자·IP·키별. 초과 시 429. 토큰 버킷, 슬라이딩 윈도우" },
-          { "title": "멱등성 키", "body": "7장 참고" }
+          {
+            "title": "커서 페이지네이션",
+            "body": "`OFFSET`은 건너뛸 줄도 계산해서 버림. 마지막 ID 기준으로, 정렬 기준은 유일하게"
+          },
+          {
+            "title": "버전 관리",
+            "body": "`/v1`, `/v2`. 필드 추가는 OK, 삭제·의미 변경은 새 버전"
+          },
+          {
+            "title": "에러 형식 통일",
+            "body": "상태 코드 + 기계용 에러 코드 + 사람용 메시지"
+          },
+          {
+            "title": "요청 제한",
+            "body": "초과 시 429. 토큰 버킷은 몰림을 통과시키고, 누출 버킷(Nginx)은 늦춤. `nodelay`가 없으면 지연"
+          },
+          {
+            "title": "멱등성 키",
+            "body": "키와 요청 지문을 저장. 다른 내용이면 422, 처리 중이면 409, 끝났으면 첫 결과 그대로"
+          }
         ]
       }
     ],
@@ -158,11 +596,21 @@
       {
         "type": "branch",
         "title": "API 게이트웨이: 단일 입구",
-        "from": { "label": "API 게이트웨이", "sub": "인증, 요청 제한, 라우팅, 로깅, 응답 조합", "tone": "accent" },
+        "from": {
+          "label": "API 게이트웨이",
+          "sub": "인증, 요청 제한, 라우팅, 로깅, 응답 조합",
+          "tone": "accent"
+        },
         "to": [
-          { "label": "서비스 A" },
-          { "label": "서비스 B" },
-          { "label": "서비스 C" }
+          {
+            "label": "서비스 A"
+          },
+          {
+            "label": "서비스 B"
+          },
+          {
+            "label": "서비스 C"
+          }
         ],
         "caption": "예: AWS API Gateway, Kong, Spring Cloud Gateway."
       }
@@ -175,13 +623,19 @@
           {
             "title": "모놀리식",
             "sub": "하나의 코드베이스, 하나의 배포",
-            "points": ["장점: 단순, 트랜잭션·디버깅 쉬움", "단점: 커지면 빌드·배포가 느리고 얽힘"],
+            "points": [
+              "장점: 단순, 트랜잭션·디버깅 쉬움",
+              "단점: 커지면 빌드·배포가 느리고 얽힘"
+            ],
             "foot": "초기 제품, 작은 팀"
           },
           {
             "title": "마이크로서비스",
             "sub": "기능별 독립 서비스, 독립 배포",
-            "points": ["장점: 팀별 독립 개발, 부분 확장, 장애 격리", "단점: 네트워크 비용, 분산 트랜잭션, 운영 복잡도 폭증"],
+            "points": [
+              "장점: 팀별 독립 개발, 부분 확장, 장애 격리",
+              "단점: 네트워크 비용, 분산 트랜잭션, 운영 복잡도 폭증"
+            ],
             "foot": "수십 개 팀이 한 제품을 만들 때"
           }
         ]
@@ -198,34 +652,109 @@
         "type": "cmds",
         "title": "Nginx 핵심 줄과 대응 개념",
         "items": [
-          { "cmd": "keepalive 64;", "what": "뒤 서버와 연결 재사용 (5장). 아래 두 줄과 함께여야 확실히 동작" },
-          { "cmd": "proxy_http_version 1.1; proxy_set_header Connection '';", "what": "없으면 요청마다 새 연결을 맺을 수 있음" },
-          { "cmd": "proxy_set_header X-Forwarded-For ...", "what": "실제 사용자 IP 전달 (4장)" },
-          { "cmd": "proxy_connect_timeout 2s; proxy_read_timeout 30s;", "what": "계층별 타임아웃 (5장)" },
-          { "cmd": "client_max_body_size 10m;", "what": "업로드 크기 제한" },
-          { "cmd": "limit_req_zone ... rate=10r/s; limit_req zone=api burst=20 nodelay; limit_req_status 429;", "what": "IP당 초당 10회. zone은 정의뿐, `limit_req`가 있어야 제한. 기본 응답은 503" },
-          { "cmd": "listen 443 ssl; http2 on;", "what": "1.25.1부터 `listen ... http2` 대신" }
+          {
+            "cmd": "keepalive 64;",
+            "what": "뒤 서버와 연결 재사용 (5장). 아래 두 줄과 함께여야 확실히 동작"
+          },
+          {
+            "cmd": "proxy_http_version 1.1; proxy_set_header Connection '';",
+            "what": "없으면 요청마다 새 연결을 맺을 수 있음"
+          },
+          {
+            "cmd": "proxy_set_header X-Forwarded-For ...",
+            "what": "실제 사용자 IP 전달 (4장)"
+          },
+          {
+            "cmd": "proxy_connect_timeout 2s; proxy_read_timeout 30s;",
+            "what": "계층별 타임아웃 (5장)"
+          },
+          {
+            "cmd": "client_max_body_size 10m;",
+            "what": "업로드 크기 제한"
+          },
+          {
+            "cmd": "limit_req_zone ... rate=10r/s; limit_req zone=api burst=20 nodelay; limit_req_status 429;",
+            "what": "IP당 초당 10회. zone은 정의뿐, `limit_req`가 있어야 제한. 기본 응답은 503"
+          },
+          {
+            "cmd": "listen 443 ssl; http2 on;",
+            "what": "1.25.1부터 `listen ... http2` 대신"
+          }
         ]
       },
       {
         "type": "compare",
-        "title": "헬스 체크는 둘로 나눈다",
+        "title": "헬스 체크는 나눠서 본다",
         "cols": [
-          { "title": "`/livez`", "sub": "프로세스가 살아 있는가", "points": ["실패하면 재시작", "DB 상태를 넣으면 DB 장애 때 전 서버가 재시작 반복"], "tone": "warn" },
-          { "title": "`/readyz`", "sub": "지금 트래픽을 받을 수 있는가", "points": ["실패하면 LB에서 잠시 뺌", "시작 중·종료 중엔 실패 응답"], "tone": "ok" }
+          {
+            "title": "`/livez`",
+            "sub": "프로세스가 살아 있는가",
+            "points": [
+              "실패하면 재시작",
+              "DB 상태를 넣으면 DB 장애 때 전 서버가 재시작 반복",
+              "과부하를 죽음으로 판정하면 연쇄 재시작"
+            ],
+            "tone": "warn"
+          },
+          {
+            "title": "`/readyz`",
+            "sub": "지금 트래픽을 받을 수 있는가",
+            "points": [
+              "실패하면 LB에서 잠시 뺌",
+              "시작 중·종료 중엔 실패 응답",
+              "스레드가 고갈되면 헬스 체크도 답하지 못함"
+            ],
+            "tone": "ok"
+          },
+          {
+            "title": "startup 검사",
+            "sub": "다 떴는가",
+            "points": [
+              "성공할 때까지 다른 두 검사를 미룸",
+              "없으면 뜨는 중인 앱을 재시작"
+            ]
+          }
         ]
       },
       {
         "type": "seq",
         "title": "배포 없이 드문드문 502: 유휴 시간 불일치",
-        "actors": ["프록시·LB", "앱"],
+        "actors": [
+          "프록시·LB",
+          "앱"
+        ],
         "steps": [
-          { "note": "앞쪽 유휴 60초 (ALB 기본)", "at": "프록시·LB", "tone": "muted" },
-          { "note": "뒤쪽 유휴 5초 (Node.js 기본)", "at": "앱", "tone": "muted" },
-          { "note": "연결이 조용히 쉬는 중", "at": "앱" },
-          { "from": "앱", "to": "프록시·LB", "label": "유휴 시간 끝, 연결 닫음", "dashed": true },
-          { "from": "프록시·LB", "to": "앱", "label": "같은 연결로 요청 (같은 순간)", "tone": "bad" },
-          { "note": "앱에 닿지 못함 → 502", "at": "프록시·LB", "tone": "bad" }
+          {
+            "note": "앞쪽 유휴 60초 (ALB 기본)",
+            "at": "프록시·LB",
+            "tone": "muted"
+          },
+          {
+            "note": "뒤쪽 유휴 5초 (Node.js 기본)",
+            "at": "앱",
+            "tone": "muted"
+          },
+          {
+            "note": "연결이 조용히 쉬는 중",
+            "at": "앱"
+          },
+          {
+            "from": "앱",
+            "to": "프록시·LB",
+            "label": "유휴 시간 끝, 연결 닫음",
+            "dashed": true
+          },
+          {
+            "from": "프록시·LB",
+            "to": "앱",
+            "label": "같은 연결로 요청 (같은 순간)",
+            "tone": "bad"
+          },
+          {
+            "note": "앱에 닿지 못함 → 502",
+            "at": "프록시·LB",
+            "tone": "bad"
+          }
         ],
         "caption": "연결은 항상 앞쪽이 먼저 닫도록, 뒤쪽의 유휴 시간을 앞쪽보다 길게(예: 65초) 잡습니다. 시뮬레이터 8번 상황."
       }
