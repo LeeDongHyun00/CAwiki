@@ -1,0 +1,156 @@
+{
+  "id": "ch26",
+  "hook": "코드가 브라우저까지 실려 가는 길. 빌드로 짐을 싸고, 해시와 캐시 규칙으로 CDN에 태운다.",
+  "sections": {
+    "inmap": [
+      { "type": "flow", "dir": "v", "title": "소스에서 브라우저까지",
+        "nodes": [
+          { "label": "소스: 수백 개 모듈", "edge": "빌드: 변환, 묶기, 털기, 압축 (26.1, 26.3)" },
+          { "label": "결과 파일들", "sub": "`index.html` 이름 고정·no-cache / `main.3f9a2c.js` 해시·1년 캐시 / `checkout.c27e10.js` 필요할 때만 / 이미지·폰트", "tone": "accent" },
+          { "label": "원본 저장소" },
+          { "label": "CDN", "sub": "압축, HTTP/2, 가까운 곳에서 전달 (26.5)" },
+          { "label": "브라우저" }
+        ],
+        "caption": "서드파티 스크립트는 우리 빌드를 거치지 않고 직접 끼어듭니다(26.7)." },
+      { "type": "triage", "title": "부품별 고장과 확인",
+        "heads": ["잘못되면 보이는 것", "부품", "확인"],
+        "rows": [
+          { "symptom": "첫 화면이 늦음, 느린 기기에서 특히", "cause": "번들 크기 (26.3)", "check": "번들 분석, 파일별 kB" },
+          { "symptom": "안 쓰는 페이지 코드까지 받음", "cause": "코드 스플리팅 (26.2)", "check": "Coverage 탭 미사용 비율" },
+          { "symptom": "배포 후 옛 화면, 또는 매번 전부 다운로드", "cause": "파일 이름 해시와 캐시 (26.4)", "check": "파일별 Cache-Control", "tone": "bad" },
+          { "symptom": "파일이 원본 크기 그대로 감", "cause": "압축과 전송 (26.5)", "check": "content-encoding 헤더" },
+          { "symptom": "큰 원본 전송, 글자가 늦게 나타남", "cause": "이미지와 폰트 (26.6)", "check": "실제 크기 vs 표시 크기" },
+          { "symptom": "남의 서버가 느리면 화면이 멈춤", "cause": "서드파티 (26.7)", "check": "출처별 실행 시간" }
+        ] },
+      { "type": "callout", "tone": "accent",
+        "text": "HTML은 캐시하지 않고, **이름에 해시가 붙은 파일은 영원히** 캐시합니다.",
+        "sub": "이 한 쌍이 프론트엔드 배포의 기본입니다." }
+    ],
+    "s26-1": [
+      { "type": "flow", "title": "빌드가 하는 일",
+        "nodes": [
+          { "label": "트랜스파일", "sub": "TS, JSX, 최신 문법 → 브라우저용 JS" },
+          { "label": "번들링", "sub": "많은 모듈 → 적은 파일" },
+          { "label": "트리 셰이킹", "sub": "안 쓰는 코드 제거" },
+          { "label": "압축(minify)", "sub": "공백·주석 제거, 변수명 단축" },
+          { "label": "자산 처리", "sub": "CSS 추출, 이미지 최적화, 파일명 해시" }
+        ],
+        "caption": "Webpack, Vite, esbuild, Rollup, Turbopack. 도구는 바뀌어도 하는 일은 같습니다." }
+    ],
+    "s26-2": [
+      { "type": "branch", "title": "한 파일을 어떻게 나누나",
+        "from": { "label": "앱 전체 한 파일", "sub": "첫 화면에 필요 없는 코드까지 받음", "tone": "bad" },
+        "to": [
+          { "label": "경로별 분할", "sub": "방문한 페이지의 코드만" },
+          { "label": "컴포넌트 지연 로딩", "sub": "모달, 에디터, 차트는 `import()`로" },
+          { "label": "공통 청크 분리", "sub": "잘 안 바뀌는 프레임워크 → 캐시 오래 유지" }
+        ] },
+      { "type": "callout", "tone": "warn",
+        "text": "너무 잘게 쪼개면 **요청 수가 늘어** 오히려 느려집니다. 균형이 필요합니다." }
+    ],
+    "s26-3": [
+      { "type": "cards", "title": "번들 크기를 지키는 습관",
+        "items": [
+          { "title": "번들 분석 도구로 눈으로 확인", "body": "날짜 라이브러리, 아이콘 묶음이 통째로 든 경우가 흔함" },
+          { "title": "추가 전에 크기와 대안 확인" },
+          { "title": "CI에 번들 크기 예산", "body": "초기 JS가 일정 크기를 넘으면 병합을 막음", "tone": "accent" },
+          { "title": "지원 브라우저 범위 정하기", "body": "불필요한 폴리필과 구형 문법 변환 줄이기" }
+        ] },
+      { "type": "callout", "tone": "warn", "text": "규칙이 없으면 번들은 **반드시 커집니다**." }
+    ],
+    "s26-4": [
+      { "type": "compare", "title": "표준 캐시 패턴",
+        "cols": [
+          { "title": "JS, CSS, 이미지", "sub": "`app.3f9a1c.js` (내용 해시)", "tone": "ok", "points": ["`public, max-age=31536000, immutable`", "내용이 바뀌면 이름이 바뀌므로 영원히 캐시해도 안전"] },
+          { "title": "HTML", "sub": "`index.html`", "tone": "accent", "points": ["`no-cache` (매번 재검증)", "최신 자산 이름을 가리키는 입구"], "foot": "길게 캐시하면 배포해도 옛 버전에 갇힘" }
+        ] },
+      { "type": "timeline", "title": "배포하면 무엇이 바뀌나",
+        "items": [
+          { "t": "배포 전", "label": "`index.html` → `app.3f9a1c.js`" },
+          { "t": "배포 후", "label": "`index.html` → `app.b72e40.js`", "sub": "HTML만 새로 받으면 새 버전으로 전환", "tone": "ok" },
+          { "t": "열어 둔 탭", "label": "옛 HTML이 옛 파일 이름을 요청", "sub": "옛 자산은 한동안 남겨 둠 (30장)", "tone": "warn" }
+        ] }
+    ],
+    "s26-5": [
+      { "type": "flow", "title": "정적 자산의 길",
+        "nodes": [
+          { "label": "객체 스토리지", "sub": "21장" },
+          { "label": "CDN", "sub": "오리진 부하가 거의 없음", "tone": "accent" },
+          { "label": "브라우저" }
+        ] },
+      { "type": "scale", "linear": true, "title": "텍스트 압축(Brotli, gzip)",
+        "items": [
+          { "label": "원본", "value": 100, "display": "100%" },
+          { "label": "압축 후", "value": 30, "display": "보통 70% 이상 줄어듦", "tone": "ok" }
+        ] },
+      { "type": "cards",
+        "items": [
+          { "title": "HTTP/2, HTTP/3", "body": "다중화로 동시에 받음. 파일 합치기·도메인 분산은 덜 필요" },
+          { "title": "도메인마다 DNS·TLS 비용", "body": "꼭 필요한 곳에 `preconnect`" }
+        ] }
+    ],
+    "s26-6": [
+      { "type": "tree", "title": "페이지 용량의 대부분은 이미지",
+        "root": { "label": "이미지, 폰트, 영상",
+          "children": [
+            { "label": "이미지", "children": [
+              { "label": "포맷", "sub": "사진은 AVIF·WebP, 아이콘은 SVG" },
+              { "label": "반응형", "sub": "`srcset`, `sizes`로 화면에 맞는 해상도" },
+              { "label": "크기 명시", "sub": "`width`, `height`로 자리 확보 (CLS, 27장)" },
+              { "label": "이미지 CDN", "sub": "URL 파라미터로 크기·포맷 즉석 변환" }
+            ] },
+            { "label": "폰트", "sub": "한글은 수 MB", "children": [
+              { "label": "서브셋 + WOFF2" },
+              { "label": "`font-display: swap`", "sub": "글자 먼저 표시" }
+            ] },
+            { "label": "영상", "sub": "HLS·DASH로 잘게 나눠 속도에 맞는 화질" }
+          ] } },
+      { "type": "compare", "title": "이미지 위치에 따라 반대로",
+        "cols": [
+          { "title": "첫 화면 대표 이미지", "tone": "accent", "points": ["지연시키지 않음", "`fetchpriority=\"high\"`"] },
+          { "title": "화면 밖 이미지", "points": ["`loading=\"lazy\"`", "가까워지면 받음"] }
+        ] }
+    ],
+    "s26-7": [
+      { "type": "flow", "title": "통제 밖의 코드",
+        "nodes": [
+          { "label": "서드파티", "sub": "광고, 분석, 채팅, A/B 테스트" },
+          { "label": "그쪽 서버 장애·지연", "tone": "warn" },
+          { "label": "우리 페이지가 멈춤", "tone": "bad" }
+        ] },
+      { "type": "cards", "title": "다루는 법",
+        "items": [
+          { "title": "`async`·`defer`로", "body": "가능하면 사용자 상호작용 이후에" },
+          { "title": "추가 승인 절차와 정기 점검", "body": "태그 매니저로 누구나 넣게 두면 통제가 사라짐" },
+          { "title": "보안 문제", "body": "29장", "tone": "muted" }
+        ] }
+    ],
+    "practice": [
+      { "type": "cmds", "title": "무엇이 들었는지 보기",
+        "items": [
+          { "cmd": "npx vite-bundle-visualizer", "what": "Vite / Rollup 번들 지도" },
+          { "cmd": "npx webpack --profile --json=dist/stats.json", "what": "webpack 통계 파일 생성" },
+          { "cmd": "npx webpack-bundle-analyzer dist/stats.json", "what": "webpack 번들 지도" },
+          { "cmd": "npx bundle-phobia-cli date-fns", "what": "설치 전에 패키지 크기 확인" },
+          { "cmd": "npm ls <패키지>", "what": "같은 라이브러리 두 버전 확인" },
+          { "cmd": "curl -I https://example.com/assets/app.8b21d0.js", "what": "캐시 헤더 확인" }
+        ] },
+      { "type": "matrix", "title": "큰 사각형부터: 발견 → 조치",
+        "headers": ["발견한 것", "조치"],
+        "rows": [
+          ["라이브러리 전체 (`import _ from 'lodash'`)", "필요한 함수만 (`lodash-es/debounce`)"],
+          ["날짜 라이브러리의 모든 언어 파일", "쓰는 로케일만, 또는 `Intl`"],
+          ["일부 화면에서만 쓰는 큰 라이브러리", "동적 `import()`로 분리"],
+          ["같은 라이브러리가 두 버전", "`npm ls`로 확인 후 버전 통일"],
+          ["필요 없는 폴리필", "browserslist 갱신"]
+        ] },
+      { "type": "scale", "linear": true, "title": "첫 화면 JS: 지금과 CI 예산",
+        "items": [
+          { "label": "상황 1의 첫 화면 JS", "value": 1200, "display": "1.2MB", "tone": "bad" },
+          { "label": "size-limit 예산 (JS)", "value": 170, "display": "170 kB", "tone": "ok" },
+          { "label": "size-limit 예산 (CSS)", "value": 30, "display": "30 kB", "tone": "ok" }
+        ],
+        "caption": "예산을 넘는 PR은 빌드가 실패하고, 예산을 올릴 때는 이유를 적게 합니다." }
+    ]
+  }
+}

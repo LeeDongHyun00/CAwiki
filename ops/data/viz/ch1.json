@@ -1,0 +1,212 @@
+{
+  "id": "ch1",
+  "hook": "지도의 모든 상자를 열면 나오는 CPU, 메모리, 디스크, 네트워크 카드. 성능 문제는 이 넷 중 하나가 바닥나는 일이다.",
+  "sections": {
+    "inmap": [
+      {
+        "type": "layers",
+        "title": "서버 상자 하나를 열면",
+        "items": [
+          { "tag": "1.3", "label": "CPU", "sub": "명령을 하나씩 꺼내 실행 · 나노초", "tone": "accent" },
+          { "tag": "1.5", "label": "CPU 캐시 L1, L2, L3" },
+          { "tag": "1.5", "label": "메모리 RAM", "sub": "실행 중인 프로그램과 데이터, 전원이 꺼지면 사라짐" },
+          { "tag": "1.6", "label": "저장장치 SSD, HDD", "sub": "여기부터 수천 배 느려짐 · 전원이 꺼져도 남음", "tone": "warn" },
+          { "tag": "1.7", "label": "네트워크 카드", "sub": "다른 컴퓨터로 나가는 문" }
+        ],
+        "caption": "흐름: 저장장치의 프로그램 → 메모리에 올림 → CPU가 한 줄씩 실행 → 결과를 메모리, 저장장치, 네트워크로 내보냄."
+      },
+      {
+        "type": "triage",
+        "title": "모자라거나 고장 나면",
+        "heads": ["보이는 것", "부품 (하는 일)", "확인"],
+        "rows": [
+          { "symptom": "전부가 조금씩 느려지고 대기 줄이 생김", "cause": "CPU (계산)", "check": "`top`, `uptime`의 load average" },
+          { "symptom": "스왑으로 급격히 느려지거나 프로세스가 죽음", "cause": "메모리 (실행 중인 것을 담아 둠)", "check": "`free -h`", "tone": "bad" },
+          { "symptom": "쓰기 실패, 읽고 쓰는 대기가 길어짐", "cause": "저장장치 (영구 보관)", "check": "`df -h`, `iostat -x 1`" },
+          { "symptom": "연결 지연, 패킷 손실", "cause": "네트워크 카드 (주고받기)", "check": "`ip -s link`, `sar -n DEV 1`" }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "accent",
+        "text": "위로 갈수록 빠르고 작고 비싸며, 아래로 갈수록 느리고 크고 싸다.",
+        "sub": "성능 문제의 대부분은 느린 층을 얼마나 자주 다녀오느냐에서 나옵니다."
+      }
+    ],
+    "s1-1": [
+      {
+        "type": "cards",
+        "title": "모든 정보는 숫자다",
+        "items": [
+          { "tag": "최소 단위", "title": "비트", "body": "전압 높음(1) / 낮음(0)" },
+          { "tag": "8비트", "title": "바이트", "body": "2^8 = 256가지 값" },
+          { "tag": "진법", "title": "`0xFF` = 255 = `11111111`", "body": "16진수는 2진수를 짧게 쓰는 법" },
+          { "tag": "인코딩", "title": "문자도 숫자", "body": "ASCII 영문 1바이트, UTF-8 한글 3바이트. 한글 깨짐은 대부분 인코딩 불일치" }
+        ]
+      },
+      {
+        "type": "scale",
+        "title": "단위의 감각 (한 칸에 약 1,000배)",
+        "items": [
+          { "label": "KB", "value": 1024, "display": "2^10 · 짧은 텍스트 파일" },
+          { "label": "MB", "value": 1048576, "display": "2^20 · 사진 한 장" },
+          { "label": "GB", "value": 1073741824, "display": "2^30 · 영화 한 편, 서버 메모리" },
+          { "label": "TB", "value": 1099511627776, "display": "2^40 · 서버 디스크 한 개" },
+          { "label": "PB", "value": 1125899906842624, "display": "2^50 · 대형 서비스 전체 데이터" }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "text": "네트워크 속도는 **비트**(Mbps, Gbps), 파일 크기는 **바이트**.",
+        "sub": "1Gbps 회선은 초당 약 125MB를 보냅니다."
+      }
+    ],
+    "s1-2": [
+      {
+        "type": "cards",
+        "title": "네 가지 부품 (주방에 비유하면)",
+        "items": [
+          { "tag": "요리사", "title": "CPU", "body": "계산과 명령 실행. 코어 수 = 동시에 일하는 요리사 수", "tone": "accent" },
+          { "tag": "조리대", "title": "메모리 (RAM)", "body": "지금 쓰는 데이터를 잠시 보관. 부족하면 스왑으로 극도로 느려짐" },
+          { "tag": "냉장고", "title": "저장장치 (SSD/HDD)", "body": "영구 보관. DB, 로그, 파일이 사는 곳" },
+          { "tag": "배달 창구", "title": "네트워크 카드 (NIC)", "body": "서버 간 통신의 출입구" }
+        ],
+        "caption": "폰 노이만 구조: 명령과 데이터를 같은 메모리에 두고 CPU가 하나씩 가져와 실행합니다. 부품은 버스로 연결되고 메인보드가 묶습니다."
+      }
+    ],
+    "s1-3": [
+      {
+        "type": "cycle",
+        "title": "CPU가 끝없이 반복하는 일",
+        "center": "3GHz = 초당 30억 박자",
+        "items": [
+          { "label": "Fetch", "sub": "메모리에서 다음 명령을 가져옴 (위치는 PC 레지스터)" },
+          { "label": "Decode", "sub": "더하기? 읽기? 점프? 해석" },
+          { "label": "Execute", "sub": "ALU가 계산하거나 메모리에 읽고 씀", "tone": "accent" }
+        ]
+      },
+      {
+        "type": "cards",
+        "items": [
+          { "tag": "가장 빠름", "title": "레지스터", "body": "CPU 안의 아주 작은 저장 공간" },
+          { "tag": "동시 실행", "title": "코어", "body": "8코어 = 동시에 8개의 흐름" },
+          { "tag": "SMT", "title": "논리 코어와 vCPU", "body": "x86의 vCPU는 보통 논리 코어 하나. 물리 코어 두 개만큼의 성능은 아님" },
+          { "tag": "가상 서버", "title": "`%st` (steal)", "body": "높으면 다른 가상 서버에 CPU를 빼앗김. 호스트 쪽 문제", "tone": "warn" },
+          { "tag": "ISA", "title": "x86-64 vs ARM", "body": "같은 프로그램도 ISA별로 따로 빌드" }
+        ]
+      }
+    ],
+    "s1-4": [
+      {
+        "type": "compare",
+        "title": "코드가 기계어가 되는 세 가지 길",
+        "cols": [
+          { "title": "컴파일 언어", "sub": "C, Go, Rust", "points": ["실행 **전에** 기계어로 번역", "빠름"], "tone": "accent" },
+          { "title": "인터프리터 언어", "sub": "Python", "points": ["실행하면서 한 줄씩 해석", "느리지만 편함"] },
+          { "title": "가상머신 언어", "sub": "Java, Kotlin", "points": ["바이트코드로 컴파일 → JVM이 실행", "자주 쓰는 부분은 JIT가 실행 중 기계어로"] }
+        ]
+      }
+    ],
+    "s1-5": [
+      {
+        "type": "scale",
+        "title": "접근 시간: 단계마다 10~1000배씩 느려진다",
+        "items": [
+          { "label": "레지스터", "value": 0.5, "display": "1ns 미만" },
+          { "label": "L1 캐시", "value": 1, "display": "약 1ns" },
+          { "label": "L2/L3 캐시", "value": 40, "display": "약 4~40ns" },
+          { "label": "메인 메모리", "value": 100, "display": "약 100ns", "tone": "accent" },
+          { "label": "NVMe SSD", "value": 100000, "display": "약 100μs" },
+          { "label": "데이터센터 내 왕복", "value": 500000, "display": "약 0.5ms", "tone": "warn" },
+          { "label": "HDD", "value": 10000000, "display": "약 10ms" },
+          { "label": "서울 ↔ 미국 서부", "value": 140000000, "display": "약 130~150ms", "tone": "bad" }
+        ],
+        "caption": "값은 하드웨어마다 다른 대략치입니다. 이 계층 아이디어가 그대로 커진 것이 11장의 캐시와 12장의 CDN입니다."
+      },
+      {
+        "type": "compare",
+        "title": "지역성: 캐시가 효과적인 이유",
+        "cols": [
+          { "title": "시간 지역성", "points": ["방금 쓴 데이터는 곧 다시 쓰인다"] },
+          { "title": "공간 지역성", "points": ["근처 데이터도 곧 쓰인다"] }
+        ]
+      }
+    ],
+    "s1-6": [
+      {
+        "type": "compare",
+        "title": "HDD와 SSD",
+        "cols": [
+          { "title": "HDD", "sub": "회전 원판과 바늘", "points": ["순차 읽기는 괜찮음", "무작위 읽기가 매우 느림"], "tone": "warn" },
+          { "title": "SSD / NVMe", "sub": "반도체 메모리", "points": ["무작위 읽기도 빠름", "NVMe는 PCIe 직결로 더 빠름"], "tone": "ok" }
+        ],
+        "caption": "**IOPS**(초당 입출력 횟수)는 DB 성능을 좌우하고, **처리량**은 초당 몇 MB를 읽고 쓰는가입니다."
+      },
+      {
+        "type": "branch",
+        "title": "디스크를 쓰는 세 방식 (21장)",
+        "from": { "label": "스토리지" },
+        "to": [
+          { "label": "블록", "sub": "블록 단위로 씀 · EBS" },
+          { "label": "파일", "sub": "폴더와 파일로 씀 · NFS" },
+          { "label": "객체", "sub": "키로 통째로 넣고 뺌 · S3" }
+        ]
+      }
+    ],
+    "s1-7": [
+      {
+        "type": "callout",
+        "tone": "accent",
+        "text": "서버 = **요청을 기다렸다가 응답하는 프로그램**, 또는 그것을 24시간 돌리는 컴퓨터."
+      },
+      {
+        "type": "flow",
+        "title": "물리 서버에서 클라우드 서버로",
+        "nodes": [
+          { "label": "데이터센터 서버", "sub": "모니터 없음, 전원·디스크 이중화, 랙에 꽂혀 원격 관리", "edge": "가상화로 잘게 나눔" },
+          { "label": "클라우드 서버", "sub": "EC2 등 · 15장" }
+        ]
+      }
+    ],
+    "practice": [
+      {
+        "type": "cmds",
+        "title": "상황 1. API가 갑자기 느리다: 60초 자원 점검",
+        "items": [
+          { "cmd": "uptime", "what": "load average가 코어 수보다 크면 CPU 또는 I/O 대기가 밀림" },
+          { "cmd": "top", "what": "`%us`(앱) / `%sy`(커널) / `%wa`(디스크 대기) 중 어디가 높은가" },
+          { "cmd": "free -h", "what": "available이 거의 0이고 swap used가 늘면 메모리 부족" },
+          { "cmd": "df -h", "what": "100%면 로그도 못 쓰고 DB도 멈춤" },
+          { "cmd": "iostat -x 1", "what": "`r_await`, `w_await`가 크게 늘면 디스크 병목. NVMe의 `%util` 100%는 포화가 아닐 수 있음" }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "관찰 → 해석 → 다음 행동",
+        "heads": ["관찰", "해석", "다음 행동"],
+        "rows": [
+          { "symptom": "`%us` 90% 이상", "cause": "코드가 CPU를 태움", "check": "프로파일러로 뜨거운 함수 찾기" },
+          { "symptom": "`%wa` 높음", "cause": "디스크를 기다림", "check": "느린 쿼리, 과도한 로그 쓰기, 스왑 확인" },
+          { "symptom": "swap 증가, available ≈ 0", "cause": "메모리 부족 (누수 의심)", "check": "`ps aux --sort=-%mem`", "tone": "bad" },
+          { "symptom": "디스크 100%", "cause": "로그나 임시 파일 누적", "check": "`du -sh /var/log/*`, 로그 로테이션" },
+          { "symptom": "`df -h`는 여유인데 No space left", "cause": "아이노드 고갈 (작은 파일 수백만 개)", "check": "`df -i`", "tone": "warn" },
+          { "symptom": "`rm` 했는데 `df -h` 그대로", "cause": "프로세스가 지운 파일을 아직 열고 있음", "check": "`lsof +L1` → 재시작, 또는 `truncate -s 0`", "tone": "warn" },
+          { "symptom": "로그 없이 프로세스가 죽음 (상황 3)", "cause": "OOM Killer", "check": "`dmesg -T | grep -i 'killed process'`", "tone": "bad" }
+        ]
+      },
+      {
+        "type": "branch",
+        "title": "상황 2. 서버 사양은 서비스 성격으로",
+        "from": { "label": "서비스 성격" },
+        "to": [
+          { "label": "CPU 코어 위주", "sub": "이미지 변환, 암호화처럼 계산이 많음" },
+          { "label": "메모리 위주", "sub": "캐시 서버, JVM 애플리케이션" },
+          { "label": "메모리 + 빠른 SSD", "sub": "DB (IOPS)" },
+          { "label": "작은 서버 여러 대", "sub": "일반 웹 API: 대부분 DB와 네트워크를 기다림", "tone": "ok" }
+        ],
+        "caption": "상황 4: 같은 데이터센터 왕복 약 0.5ms × 반복문 1,000번 = 0.5초. 반복문 안의 호출은 `WHERE id IN (...)`로 묶습니다."
+      }
+    ]
+  }
+}

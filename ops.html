@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>서비스 운영 교과서 — Computer Wiki</title>
+  <meta name="description" content="요청 하나가 지나가는 길을 한 장의 시스템 지도로 배우는 서비스 운영 교과서. 장마다 도식과 장애 시뮬레이터로 이어집니다.">
+  <link rel="stylesheet" href="./assets/ops.css?v=3">
+</head>
+<body>
+  <a class="skip" href="#app">본문으로 건너뛰기</a>
+  <header class="topbar">
+    <div class="wrap wide">
+      <a class="brand" href="./index.html#wiki" data-wiki-back>Computer Wiki <span>/ 서비스 운영</span></a>
+      <nav class="topnav" aria-label="서비스 운영">
+        <a href="./ops.html#map">시스템 지도</a>
+        <a href="./ops.html#path">학습 경로</a>
+        <a href="./sim.html" class="simlink">장애 시뮬레이터 ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer class="foot">
+    <div class="wrap wide">
+      <span>Computer Wiki · 서비스 운영 교과서. 수치와 명령 출력은 학습용 예시입니다.</span>
+      <a href="./index.html#wiki" data-wiki-back>Computer Wiki →</a>
+    </div>
+  </footer>
+
+  <script>document.addEventListener('click',function(e){if(e.target.closest('[data-wiki-back]'))try{sessionStorage.setItem('cw-wiki-tab','ops')}catch(_){}});</script>
+  <script src="./lib/boot-notice.js"></script>
+  <script type="module" src="./lib/ops.js?v=2"></script>
+</body>
+</html>

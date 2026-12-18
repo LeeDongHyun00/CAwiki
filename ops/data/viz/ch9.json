@@ -1,0 +1,539 @@
+{
+  "id": "ch9",
+  "hook": "무상태인 HTTP 위에서 \"이 요청은 누구인가\"를 기억시키는 장치. 기록을 어디에 두느냐가 설계의 핵심이다.",
+  "sections": {
+    "inmap": [
+      {
+        "type": "compare",
+        "title": "기록은 어디에 있는가",
+        "cols": [
+          {
+            "title": "세션 방식 (9.3)",
+            "sub": "쿠키 `sid=7f3a` → 앱 서버 → 세션 저장소 `7f3a = 사용자 42`",
+            "points": [
+              "기록은 서버 쪽",
+              "서버가 지우면 즉시 로그아웃",
+              "저장소가 공용이어야 함"
+            ]
+          },
+          {
+            "title": "토큰 방식 (9.4)",
+            "sub": "JWT `사용자 42, 만료 15분, 서명` → 앱 서버가 서명만 검증",
+            "points": [
+              "기록은 토큰 안",
+              "저장소 조회 없음",
+              "만료 전에는 취소가 어려움"
+            ]
+          },
+          {
+            "title": "남에게 맡기는 로그인 (9.5)",
+            "sub": "브라우저 → 구글 로그인 → 인가 코드 → 우리 서버가 토큰으로 교환",
+            "points": [
+              "로그인을 다른 서비스에 위임"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "flow",
+        "title": "순서",
+        "nodes": [
+          {
+            "label": "인증",
+            "sub": "누구인가 (9.1)",
+            "edge": "그다음"
+          },
+          {
+            "label": "인가",
+            "sub": "무엇을 해도 되는가 (9.7)",
+            "tone": "accent"
+          }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "부품별로 잘못되면",
+        "heads": [
+          "잘못되면 보이는 것",
+          "부품: 하는 일",
+          "확인"
+        ],
+        "rows": [
+          {
+            "symptom": "쿠키가 안 실려 매번 로그아웃, 다른 도메인에서 안 감",
+            "cause": "**쿠키**: 요청마다 자동으로 실림 (9.2)",
+            "check": "개발자 도구의 쿠키와 요청 헤더"
+          },
+          {
+            "symptom": "서버마다 답이 다름, 저장소 장애 때 전원 로그아웃",
+            "cause": "**세션 저장소**: 세션 ID ↔ 사용자 (9.3)",
+            "check": "서버별 응답 비교, 저장소 상태",
+            "tone": "bad"
+          },
+          {
+            "symptom": "만료 직후 401, 서버 시계 차이로 거부",
+            "cause": "**JWT**: 서명된 자기 증명서 (9.4)",
+            "check": "토큰의 exp, 서버 시간",
+            "tone": "warn"
+          },
+          {
+            "symptom": "리디렉션 오류, 콜백 실패",
+            "cause": "**OAuth**: 로그인 위임 (9.5)",
+            "check": "등록한 리디렉션 주소, 콜백 로그"
+          },
+          {
+            "symptom": "유출 때 피해 규모가 달라짐",
+            "cause": "**비밀번호 저장**: 느린 해시 (9.6)",
+            "check": "해시 알고리즘"
+          }
+        ],
+        "caption": "외워 둘 한 줄: 로그인 문제는 '기록이 어디에 있는가'를 먼저 묻습니다. 적은 곳과 확인하는 곳이 다르면 로그인이 풀립니다."
+      }
+    ],
+    "s9-1": [
+      {
+        "type": "compare",
+        "title": "인증과 인가",
+        "cols": [
+          {
+            "title": "인증 (Authentication)",
+            "sub": "누구인가?",
+            "points": [
+              "로그인, 비밀번호, 소셜 로그인"
+            ]
+          },
+          {
+            "title": "인가 (Authorization)",
+            "sub": "무엇을 할 수 있는가?",
+            "points": [
+              "예: 관리자만 삭제 가능"
+            ],
+            "tone": "accent"
+          }
+        ]
+      }
+    ],
+    "s9-2": [
+      {
+        "type": "seq",
+        "title": "쿠키가 오가는 길",
+        "actors": [
+          "브라우저",
+          "서버"
+        ],
+        "steps": [
+          {
+            "from": "서버",
+            "to": "브라우저",
+            "label": "Set-Cookie: session_id=abc123; ..."
+          },
+          {
+            "note": "저장 (하나당 약 4KB)",
+            "at": "브라우저",
+            "tone": "muted"
+          },
+          {
+            "from": "브라우저",
+            "to": "서버",
+            "label": "Cookie: session_id=abc123 (요청마다 자동)",
+            "tone": "accent"
+          }
+        ],
+        "caption": "브라우저는 같은 도메인으로 가는 요청마다 쿠키를 자동으로 돌려보냅니다."
+      },
+      {
+        "type": "cards",
+        "title": "속성이 곧 방어 수단",
+        "items": [
+          {
+            "tag": "범위",
+            "title": "Domain, Path",
+            "body": "어느 요청에 보낼지. 서브도메인 공유 범위"
+          },
+          {
+            "tag": "수명",
+            "title": "Expires / Max-Age",
+            "body": "없으면 브라우저 종료 시 삭제. 로그인 유지 기간"
+          },
+          {
+            "tag": "XSS",
+            "title": "HttpOnly",
+            "body": "자바스크립트에서 읽을 수 없음",
+            "tone": "ok"
+          },
+          {
+            "tag": "평문",
+            "title": "Secure",
+            "body": "HTTPS에서만 전송",
+            "tone": "ok"
+          },
+          {
+            "tag": "CSRF",
+            "title": "SameSite",
+            "body": "Strict/Lax/None. Lax도 링크 GET엔 보냄, None은 Secure 필요",
+            "tone": "ok"
+          }
+        ]
+      }
+    ],
+    "s9-3": [
+      {
+        "type": "seq",
+        "title": "서버 세션 방식",
+        "actors": [
+          "브라우저",
+          "앱 서버",
+          "세션 저장소"
+        ],
+        "steps": [
+          {
+            "from": "브라우저",
+            "to": "앱 서버",
+            "label": "로그인"
+          },
+          {
+            "from": "앱 서버",
+            "to": "세션 저장소",
+            "label": "① 세션ID → {userId: 42, role}"
+          },
+          {
+            "from": "앱 서버",
+            "to": "브라우저",
+            "label": "② 세션 ID만 쿠키로"
+          },
+          {
+            "from": "브라우저",
+            "to": "앱 서버",
+            "label": "다음 요청 (쿠키)"
+          },
+          {
+            "from": "앱 서버",
+            "to": "세션 저장소",
+            "label": "③ 세션 ID로 조회 → 사용자 확인"
+          },
+          {
+            "from": "앱 서버",
+            "to": "세션 저장소",
+            "label": "④ 로그아웃: 삭제 → 즉시 효과",
+            "tone": "ok"
+          }
+        ]
+      },
+      {
+        "type": "compare",
+        "title": "서버가 여러 대일 때 (A 메모리의 세션, 다음 요청은 B로)",
+        "cols": [
+          {
+            "title": "스티키 세션",
+            "sub": "같은 사용자는 항상 같은 서버로",
+            "points": [
+              "부하 불균등",
+              "서버가 죽으면 세션 손실"
+            ],
+            "tone": "muted"
+          },
+          {
+            "title": "세션 복제",
+            "sub": "모든 서버가 서로 복사",
+            "points": [
+              "서버가 많으면 복제 비용 폭증"
+            ],
+            "tone": "muted"
+          },
+          {
+            "title": "중앙 세션 저장소",
+            "sub": "Redis 같은 외부 저장소",
+            "points": [
+              "서버는 무상태 유지",
+              "Redis가 핵심 의존성(이중화 필요)"
+            ],
+            "tone": "ok",
+            "foot": "대규모 서비스의 표준 답"
+          }
+        ]
+      }
+    ],
+    "s9-4": [
+      {
+        "type": "flow",
+        "title": "JWT의 모양",
+        "nodes": [
+          {
+            "label": "헤더",
+            "sub": "`eyJhbGciOiJIUzI1NiJ9`"
+          },
+          {
+            "label": "페이로드 (Base64)",
+            "sub": "sub 42, role, exp. 인코딩일 뿐 누구나 읽음",
+            "tone": "warn"
+          },
+          {
+            "label": "서명",
+            "sub": "서버는 이것만 검증. 저장소 조회 없음",
+            "tone": "accent"
+          }
+        ],
+        "caption": "서명: HS256(대칭키, 같은 비밀키) vs RS256/ES256(비대칭키, 검증자는 공개키만)."
+      },
+      {
+        "type": "matrix",
+        "title": "서버 세션 vs JWT",
+        "headers": [
+          "항목",
+          "서버 세션",
+          "JWT"
+        ],
+        "rows": [
+          [
+            "상태 저장",
+            "서버(Redis)",
+            "클라이언트(토큰)"
+          ],
+          [
+            "요청당 조회",
+            "필요",
+            "불필요(서명 검증만)"
+          ],
+          [
+            "즉시 로그아웃·차단",
+            "쉽다",
+            "어렵다(블랙리스트 필요)"
+          ],
+          [
+            "크기",
+            "작다(ID만)",
+            "크다(정보 포함)"
+          ],
+          [
+            "어울리는 곳",
+            "웹, 강한 통제",
+            "모바일, 마이크로서비스, 서비스 간"
+          ]
+        ]
+      },
+      {
+        "type": "compare",
+        "title": "취소가 어려워서 두 개를 쓴다",
+        "cols": [
+          {
+            "title": "Access Token",
+            "sub": "5~30분",
+            "points": [
+              "매 요청에 사용"
+            ]
+          },
+          {
+            "title": "Refresh Token",
+            "sub": "며칠~수개월",
+            "points": [
+              "서버 저장소에 기록",
+              "Access Token 재발급에만",
+              "재발급마다 교체(rotation)"
+            ],
+            "tone": "accent"
+          }
+        ],
+        "caption": "웹에서는 `localStorage`(XSS에 취약)보다 HttpOnly + Secure + SameSite 쿠키가 일반적으로 더 안전합니다."
+      }
+    ],
+    "s9-5": [
+      {
+        "type": "seq",
+        "title": "Authorization Code + PKCE (권장)",
+        "actors": [
+          "사용자",
+          "우리 서버",
+          "구글"
+        ],
+        "steps": [
+          {
+            "from": "사용자",
+            "to": "구글",
+            "label": "① 로그인 페이지로 (+code_challenge)"
+          },
+          {
+            "from": "구글",
+            "to": "우리 서버",
+            "label": "② 동의 → 인가 코드로 리다이렉트"
+          },
+          {
+            "from": "우리 서버",
+            "to": "구글",
+            "label": "③ 인가 코드 + code_verifier"
+          },
+          {
+            "from": "구글",
+            "to": "우리 서버",
+            "label": "Access Token / ID Token",
+            "tone": "accent"
+          },
+          {
+            "from": "우리 서버",
+            "to": "사용자",
+            "label": "④ 사용자 확인, 자체 세션 발급",
+            "tone": "ok"
+          }
+        ],
+        "caption": "PKCE는 인가 코드를 가로챈 쪽이 토큰으로 바꾸지 못하게 합니다. 모바일 앱·SPA엔 필수, 서버 있는 웹 앱에도 권고."
+      },
+      {
+        "type": "cards",
+        "items": [
+          {
+            "title": "OAuth 2.0",
+            "body": "비밀번호를 넘기지 않고 권한을 위임. 원래 목적은 인가"
+          },
+          {
+            "title": "OIDC",
+            "body": "OAuth 위에 \"누구인가\"(ID Token)를 더한 인증 표준",
+            "tone": "accent"
+          },
+          {
+            "title": "SSO",
+            "body": "한 번 로그인으로 여러 서비스. SAML이나 OIDC"
+          }
+        ]
+      }
+    ],
+    "s9-6": [
+      {
+        "type": "compare",
+        "title": "비밀번호 저장",
+        "cols": [
+          {
+            "title": "하면 안 됨",
+            "tone": "bad",
+            "points": [
+              "평문",
+              "복호화 가능한 암호",
+              "SHA-256 같은 빠른 해시 (대입 공격에 취약)"
+            ]
+          },
+          {
+            "title": "해야 함",
+            "tone": "ok",
+            "points": [
+              "느린 해시: bcrypt, scrypt, Argon2",
+              "+ 솔트"
+            ]
+          }
+        ],
+        "caption": "MFA, 로그인 시도 제한, 유출된 비밀번호 차단을 함께 적용합니다."
+      }
+    ],
+    "s9-7": [
+      {
+        "type": "flow",
+        "title": "RBAC (역할 기반)",
+        "nodes": [
+          {
+            "label": "사용자"
+          },
+          {
+            "label": "역할",
+            "sub": "admin, editor",
+            "tone": "accent"
+          },
+          {
+            "label": "권한"
+          }
+        ],
+        "caption": "ABAC(속성 기반)는 \"같은 부서이고 근무 시간일 때만\" 같은 조건으로 판단합니다."
+      },
+      {
+        "type": "callout",
+        "text": "인가는 항상 **서버에서**. 버튼을 숨기는 것은 인가가 아니다.",
+        "sub": "`/orders/9001`의 주인인지 확인하지 않으면 다른 사람 주문이 열린다 (IDOR).",
+        "tone": "bad"
+      }
+    ],
+    "practice": [
+      {
+        "type": "timeline",
+        "title": "Redis 세션 로그인의 한살이",
+        "items": [
+          {
+            "t": "로그인 성공",
+            "label": "세션 ID 생성",
+            "sub": "추측 불가능한 난수 128비트 이상"
+          },
+          {
+            "t": "저장",
+            "label": "`SET session:<ID> {...} EX 1800`",
+            "sub": "응답: `Set-Cookie: sid=<ID>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=1800`"
+          },
+          {
+            "t": "이후 요청",
+            "label": "쿠키의 sid로 Redis 조회",
+            "sub": "있으면 사용자 확인, 만료 시간 연장",
+            "tone": "ok"
+          },
+          {
+            "t": "로그아웃",
+            "label": "`DEL session:<ID>`",
+            "sub": "즉시 무효화 가능한 것이 세션의 장점",
+            "tone": "accent"
+          }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "로그인이 풀리거나 실패할 때",
+        "heads": [
+          "증상",
+          "원인",
+          "할 일"
+        ],
+        "rows": [
+          {
+            "symptom": "요청의 `Cookie` 헤더가 비어 있음",
+            "cause": "저장 안 됨(Secure를 HTTP로, None에 Secure 없음, Domain 불일치), 범위, 크로스 오리진",
+            "check": "`credentials: 'include'` + `Access-Control-Allow-Credentials: true`, 같은 사이트 서브도메인으로"
+          },
+          {
+            "symptom": "가끔 로그인이 풀린다",
+            "cause": "동시 401 → 같은 리프레시 토큰으로 여러 번 재발급 → 탈취로 판정",
+            "check": "클라이언트는 재발급 한 번만, 서버는 직전 토큰 유예",
+            "tone": "warn"
+          },
+          {
+            "symptom": "특정 서버에서만 401",
+            "cause": "서버 시계가 어긋나 exp·nbf 판단이 다름",
+            "check": "NTP로 시간 맞춤, 수 초~1분 허용 오차",
+            "tone": "warn"
+          },
+          {
+            "symptom": "숫자만 바꿔 남의 주문이 보임",
+            "cause": "로그인만 확인하고 자원 주인을 확인 안 함",
+            "check": "인증은 미들웨어에서 한 번, 인가는 자원마다",
+            "tone": "bad"
+          }
+        ],
+        "caption": "JWT는 서명·`exp`·`iss`·`aud`를 모두 검증하고 알고리즘은 서버 설정으로 고정. 리프레시 토큰은 쓸 때마다 교체하고, 이미 쓴 토큰이 오면 그 사용자의 모든 토큰 폐기."
+      },
+      {
+        "type": "matrix",
+        "title": "무엇을 고를까",
+        "headers": [
+          "조건",
+          "선택"
+        ],
+        "rows": [
+          [
+            "웹 서비스 하나, 즉시 로그아웃·강제 차단이 중요",
+            "세션 + Redis"
+          ],
+          [
+            "모바일 앱, 여러 마이크로서비스, 서드파티 API",
+            "JWT(짧은 수명) + 리프레시 토큰"
+          ],
+          [
+            "구글, 카카오로 로그인",
+            "OAuth 2.0 / OIDC (인가 코드 + PKCE)"
+          ]
+        ],
+        "caption": "비밀번호는 Argon2id·bcrypt. 소셜 로그인은 `state`로 위조 방지, 코드는 서버에서 시크릿과 함께 교환."
+      }
+    ]
+  }
+}

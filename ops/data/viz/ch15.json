@@ -1,0 +1,519 @@
+{
+  "id": "ch15",
+  "hook": "지도의 상자들이 놓인 땅. 리전과 VPC 위에 노드를 깔고, 쿠버네티스가 그 위에 파드를 원하는 수만큼 유지한다.",
+  "sections": {
+    "inmap": [
+      {
+        "type": "layers",
+        "title": "지도 전체가 올라가 있는 땅",
+        "items": [
+          {
+            "tag": "15.7",
+            "label": "IaC",
+            "sub": "아래 전부를 코드로 적어 둠",
+            "tone": "muted"
+          },
+          {
+            "tag": "15.6",
+            "label": "인그레스 → 서비스",
+            "sub": "바깥에서 들어오는 문 → 파드들 앞의 고정 주소"
+          },
+          {
+            "tag": "15.5",
+            "label": "디플로이먼트 → 파드",
+            "sub": "파드 몇 개를 유지할지 / 파드 = 컨테이너 한두 개",
+            "tone": "accent"
+          },
+          {
+            "tag": "15.5",
+            "label": "컨트롤 플레인",
+            "sub": "API 서버, 스케줄러, 컨트롤러: 원하는 상태에 맞춰 줌"
+          },
+          {
+            "tag": "15.1",
+            "label": "노드(가상 머신)",
+            "sub": "컨테이너가 실제로 도는 서버"
+          },
+          {
+            "tag": "15.3",
+            "label": "VPC 10.0.0.0/16",
+            "sub": "공개 서브넷(LB, NAT) / 사설 서브넷(노드, DB) / 보안 그룹"
+          },
+          {
+            "tag": "15.2",
+            "label": "리전 → 가용 영역 A, B",
+            "sub": "물리적으로 분리된 데이터센터 묶음"
+          }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "부품별로 잘못되면 보이는 것",
+        "heads": [
+          "부품",
+          "잘못되면 보이는 것",
+          "확인"
+        ],
+        "rows": [
+          {
+            "symptom": "VPC와 보안 그룹",
+            "cause": "특정 서버만 연결 timeout",
+            "check": "라우팅 테이블, 보안 그룹 규칙"
+          },
+          {
+            "symptom": "스케줄러",
+            "cause": "Pending: 자리가 없음",
+            "check": "describe pod의 Events"
+          },
+          {
+            "symptom": "요청량과 한도",
+            "cause": "OOMKilled, CPU 제한으로 느려짐",
+            "check": "describe pod, top pod",
+            "tone": "bad"
+          },
+          {
+            "symptom": "프로브",
+            "cause": "준비 안 된 파드로 요청이 감, 멀쩡한 파드가 재시작됨",
+            "check": "프로브 설정과 실패 이벤트"
+          },
+          {
+            "symptom": "이미지",
+            "cause": "ImagePullBackOff",
+            "check": "이미지 이름과 태그, 저장소 권한"
+          },
+          {
+            "symptom": "서비스",
+            "cause": "내부 호출 실패",
+            "check": "`kubectl get endpointslices`"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "text": "쿠버네티스는 왜 안 되는지를 이벤트에 적어 둡니다. describe의 맨 아래 **Events**부터 읽습니다.",
+        "tone": "accent"
+      }
+    ],
+    "s15-1": [
+      {
+        "type": "compare",
+        "title": "VM과 컨테이너",
+        "cols": [
+          {
+            "title": "VM",
+            "sub": "하이퍼바이저(KVM, Xen, AWS Nitro)가 나눔",
+            "points": [
+              "커널까지 분리(강함)",
+              "크기 수 GB",
+              "시작 수십 초~분",
+              "서버 단위 임대"
+            ]
+          },
+          {
+            "title": "컨테이너",
+            "sub": "커널은 공유, 프로세스만 격리",
+            "points": [
+              "커널 공유(상대적으로 약함)",
+              "크기 수십~수백 MB",
+              "시작 초 단위",
+              "애플리케이션 배포 단위"
+            ],
+            "foot": "**namespace**(보이는 것 격리) + **cgroup**(쓸 수 있는 양 제한)",
+            "tone": "accent"
+          }
+        ]
+      }
+    ],
+    "s15-2": [
+      {
+        "type": "tree",
+        "title": "클라우드의 구조",
+        "root": {
+          "label": "클라우드",
+          "children": [
+            {
+              "label": "리전",
+              "sub": "지리적 위치(서울, 도쿄, 버지니아). 리전끼리 독립",
+              "children": [
+                {
+                  "label": "가용 영역 A",
+                  "sub": "전원·냉각·네트워크 따로"
+                },
+                {
+                  "label": "가용 영역 B",
+                  "sub": "운영 서비스는 최소 2개 AZ",
+                  "tone": "accent"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "layers",
+        "title": "서비스 모델: 내가 관리하는 범위",
+        "items": [
+          {
+            "tag": "관리형",
+            "label": "설정과 데이터만",
+            "sub": "설치·패치·백업·이중화는 클라우드. RDS, ElastiCache, MSK",
+            "tone": "ok"
+          },
+          {
+            "tag": "FaaS",
+            "label": "함수 코드만",
+            "sub": "나머지 전부, 요청당 과금. Lambda, Cloud Functions"
+          },
+          {
+            "tag": "PaaS",
+            "label": "앱(컨테이너)",
+            "sub": "OS까지 클라우드. ECS Fargate, Cloud Run"
+          },
+          {
+            "tag": "IaaS",
+            "label": "OS, 런타임, 앱",
+            "sub": "하드웨어·가상화만 클라우드. EC2"
+          }
+        ],
+        "caption": "관리형은 비싸 보이지만 사람의 운영 시간을 아낍니다. 작은 팀일수록 DB, 큐, 캐시는 관리형으로."
+      }
+    ],
+    "s15-3": [
+      {
+        "type": "layers",
+        "title": "VPC 10.0.0.0/16 (서울 리전)",
+        "items": [
+          {
+            "tag": "인터넷",
+            "label": "인터넷 게이트웨이(IGW)",
+            "sub": "VPC와 인터넷의 출입구",
+            "tone": "muted"
+          },
+          {
+            "tag": "공개",
+            "label": "공개 서브넷 10.0.1.0/24, 10.0.2.0/24",
+            "sub": "로드밸런서, NAT 게이트웨이, Bastion · 0.0.0.0/0 → IGW",
+            "tone": "warn"
+          },
+          {
+            "tag": "사설",
+            "label": "앱 서브넷 10.0.11.0/24, 10.0.12.0/24",
+            "sub": "애플리케이션 서버 · 0.0.0.0/0 → NAT (나가기만)"
+          },
+          {
+            "tag": "사설",
+            "label": "DB 서브넷 10.0.21.0/24, 10.0.22.0/24",
+            "sub": "RDS, ElastiCache · VPC 내부만",
+            "tone": "ok"
+          }
+        ],
+        "caption": "IGW로 가는 라우팅이 있으면 공개 서브넷입니다. 서브넷마다 AZ-a, AZ-c 두 개씩."
+      },
+      {
+        "type": "compare",
+        "title": "두 가지 방화벽",
+        "cols": [
+          {
+            "title": "보안 그룹",
+            "sub": "인스턴스 단위",
+            "points": [
+              "상태 기반: 나간 요청의 응답은 자동 허용",
+              "보안 그룹끼리 참조: DB는 앱 그룹에서 온 5432만"
+            ],
+            "tone": "accent"
+          },
+          {
+            "title": "네트워크 ACL",
+            "sub": "서브넷 단위",
+            "points": [
+              "상태 없음: 응답도 따로 허용 필요"
+            ]
+          }
+        ],
+        "caption": "VPC 피어링·Transit Gateway·PrivateLink는 사설망 연결, VPC 엔드포인트는 인터넷 없이 S3 등을 호출(NAT 비용 절감)."
+      }
+    ],
+    "s15-4": [
+      {
+        "type": "flow",
+        "title": "이미지에서 컨테이너까지",
+        "nodes": [
+          {
+            "label": "Dockerfile",
+            "sub": "멀티 스테이지: 빌드 → 실행",
+            "edge": "build"
+          },
+          {
+            "label": "이미지",
+            "sub": "앱+런타임+라이브러리, 레이어로 쌓임",
+            "edge": "push",
+            "tone": "accent"
+          },
+          {
+            "label": "레지스트리",
+            "sub": "Docker Hub, ECR, GHCR",
+            "edge": "pull·실행"
+          },
+          {
+            "label": "컨테이너",
+            "sub": "이미지를 실행한 프로세스"
+          }
+        ],
+        "caption": "개발, 테스트, 운영이 같은 이미지를 써서 \"내 컴퓨터에서는 되는데\"를 없앱니다."
+      },
+      {
+        "type": "cards",
+        "title": "좋은 이미지",
+        "items": [
+          {
+            "title": "멀티 스테이지로 작게",
+            "tone": "ok"
+          },
+          {
+            "title": "root가 아닌 사용자",
+            "body": "`USER 1000`",
+            "tone": "ok"
+          },
+          {
+            "title": "비밀값은 런타임 주입",
+            "body": "이미지에 넣지 않음",
+            "tone": "ok"
+          },
+          {
+            "title": "태그는 커밋 해시·버전",
+            "body": "`latest` 대신",
+            "tone": "ok"
+          }
+        ]
+      }
+    ],
+    "s15-5": [
+      {
+        "type": "cycle",
+        "title": "선언적 설정과 조정 루프",
+        "center": "\"이 앱은 항상 3개여야 한다\"",
+        "items": [
+          {
+            "label": "원하는 상태",
+            "sub": "replicas: 3",
+            "tone": "accent"
+          },
+          {
+            "label": "현재 상태",
+            "sub": "지금 몇 개?"
+          },
+          {
+            "label": "맞춤",
+            "sub": "컨트롤러가 끊임없이"
+          }
+        ]
+      },
+      {
+        "type": "compare",
+        "title": "requests와 limits",
+        "cols": [
+          {
+            "title": "requests",
+            "sub": "스케줄링 기준, 이만큼은 보장",
+            "points": [
+              "HPA CPU 사용률의 분모",
+              "없으면 HPA가 계산 못 함"
+            ],
+            "tone": "accent"
+          },
+          {
+            "title": "메모리 limit 초과",
+            "points": [
+              "컨테이너 **OOMKilled**"
+            ],
+            "tone": "bad"
+          },
+          {
+            "title": "CPU limit 초과",
+            "points": [
+              "죽지 않고 스로틀링",
+              "응답이 느려짐",
+              "CPU limit 생략 구성도 흔함"
+            ],
+            "tone": "warn"
+          }
+        ]
+      },
+      {
+        "type": "flow",
+        "title": "오토스케일은 두 층",
+        "nodes": [
+          {
+            "label": "HPA",
+            "sub": "replicas 증가 (멈춤: maxReplicas, 메트릭 실패, requests 없음)",
+            "edge": "자리가 없으면"
+          },
+          {
+            "label": "Pending 파드",
+            "tone": "warn",
+            "edge": "이것을 보고"
+          },
+          {
+            "label": "노드 오토스케일러",
+            "sub": "노드 추가 (멈춤: 그룹 최대치, 계정 한도, 서브넷 IP)",
+            "edge": "보통 1~3분"
+          },
+          {
+            "label": "새 노드에 배치",
+            "tone": "ok"
+          }
+        ],
+        "caption": "급격한 트래픽에는 `minReplicas`와 여유 노드를 미리 넉넉히 둡니다."
+      }
+    ],
+    "s15-6": [
+      {
+        "type": "compare",
+        "title": "서로를 찾고 잇는 두 방법",
+        "cols": [
+          {
+            "title": "서비스 디스커버리",
+            "sub": "IP가 계속 바뀌어도 이름으로 찾음",
+            "points": [
+              "K8s Service + CoreDNS",
+              "Consul, Eureka"
+            ]
+          },
+          {
+            "title": "서비스 메시",
+            "sub": "모든 Pod 옆에 프록시(사이드카)",
+            "points": [
+              "mTLS, 재시도, 타임아웃, 서킷 브레이커",
+              "트래픽 분할, 관측을 코드 수정 없이",
+              "Istio, Linkerd"
+            ],
+            "foot": "강력하지만 운영 부담이 큼",
+            "tone": "warn"
+          }
+        ]
+      }
+    ],
+    "s15-7": [
+      {
+        "type": "flow",
+        "title": "인프라를 코드로",
+        "nodes": [
+          {
+            "label": "코드 작성",
+            "sub": "Terraform, AWS CDK, Pulumi"
+          },
+          {
+            "label": "Git 리뷰"
+          },
+          {
+            "label": "`plan`",
+            "sub": "변경 사항 확인"
+          },
+          {
+            "label": "`apply`",
+            "tone": "ok"
+          }
+        ],
+        "caption": "쿠버네티스 설정은 GitOps(Argo CD, Flux)로 Git을 단일 진실 공급원으로 두고 자동 동기화합니다. 콘솔 클릭은 누가 바꿨는지 모르고 재현도 안 됩니다."
+      }
+    ],
+    "practice": [
+      {
+        "type": "matrix",
+        "title": "상황 1. 배포 설정은 앞 장 개념의 모음",
+        "headers": [
+          "설정",
+          "앞 장의 개념"
+        ],
+        "rows": [
+          [
+            "`replicas: 3`",
+            "단일 장애점 제거 (12장)"
+          ],
+          [
+            "`requests`, `limits`",
+            "CPU와 메모리 자원, OOM (1장)"
+          ],
+          [
+            "`readinessProbe`, `livenessProbe`",
+            "헬스 체크 두 종류 (8장)"
+          ],
+          [
+            "`preStop`, `terminationGracePeriodSeconds`",
+            "Graceful Shutdown (2장)"
+          ],
+          [
+            "`maxUnavailable: 0`",
+            "무중단 롤링 배포 (16장)"
+          ]
+        ],
+        "caption": "JVM처럼 뜨는 데 30초 넘게 걸리면 liveness에 죽기를 반복합니다. `startupProbe`(5초 × 30번 = 최대 150초)로 나머지 프로브를 미룹니다."
+      },
+      {
+        "type": "triage",
+        "title": "상황 2. 파드가 안 뜬다",
+        "heads": [
+          "상태",
+          "뜻",
+          "조치"
+        ],
+        "rows": [
+          {
+            "symptom": "`Pending`",
+            "cause": "놓을 노드가 없음",
+            "check": "describe의 `FailedScheduling` 사유: 자원 부족, requests 과다, taint, PVC"
+          },
+          {
+            "symptom": "`ImagePullBackOff`",
+            "cause": "이미지를 못 받음",
+            "check": "태그 오타, 레지스트리 인증"
+          },
+          {
+            "symptom": "`CrashLoopBackOff`",
+            "cause": "뜨자마자 죽기를 반복",
+            "check": "`kubectl logs --previous`, 환경 변수 누락이 흔함",
+            "tone": "bad"
+          },
+          {
+            "symptom": "`OOMKilled`",
+            "cause": "메모리 한도 초과",
+            "check": "describe의 `Last State`, 종료 코드 137. 누수인지 한도인지 그래프로",
+            "tone": "bad"
+          },
+          {
+            "symptom": "`Running`인데 트래픽 없음",
+            "cause": "readiness 실패",
+            "check": "`/readyz`가 무엇을 확인하는지"
+          }
+        ]
+      },
+      {
+        "type": "matrix",
+        "title": "상황 5. 컴퓨팅 방식 고르기",
+        "headers": [
+          "조건",
+          "선택"
+        ],
+        "rows": [
+          [
+            "서비스 몇 개, 운영 인력 적음",
+            "관리형 컨테이너 서비스, PaaS"
+          ],
+          [
+            "서비스 수십 개 이상, 플랫폼 팀 있음",
+            "관리형 쿠버네티스"
+          ],
+          [
+            "가끔 도는 짧은 작업, 들쭉날쭉한 트래픽",
+            "서버리스 함수"
+          ],
+          [
+            "특수 커널 설정, GPU, 고정 성능",
+            "가상 머신 직접 운영"
+          ]
+        ],
+        "caption": "팀 규모에 맞는 가장 단순한 것에서 시작합니다."
+      }
+    ]
+  }
+}

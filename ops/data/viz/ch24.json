@@ -1,0 +1,153 @@
+{
+  "id": "ch24",
+  "hook": "브라우저 상자를 연다. 받은 코드를 화소로 바꾸는 파이프라인과, 하나뿐인 메인 스레드.",
+  "sections": {
+    "inmap": [
+      { "type": "layers", "title": "브라우저 상자의 안쪽",
+        "items": [
+          { "tag": "24.6", "label": "네트워크", "sub": "HTML, CSS, JS, 이미지를 받아 옴" },
+          { "tag": "24.2", "label": "렌더링 파이프라인", "sub": "DOM + CSSOM → 렌더 트리 → 레이아웃 → 페인트 → 합성" },
+          { "tag": "24.3", "label": "메인 스레드: 하나뿐", "sub": "작업 큐 → 이벤트 루프 → 콜 스택. JS와 렌더링이 나눠 씀", "tone": "accent" },
+          { "tag": "24.4", "label": "힙 메모리", "sub": "안 쓰는 객체는 가비지 컬렉터가 치움" },
+          { "tag": "24.5", "label": "저장소", "sub": "쿠키, localStorage, IndexedDB, 캐시" }
+        ] },
+      { "type": "triage", "title": "부품별 고장과 확인",
+        "heads": ["잘못되면 보이는 것", "부품", "확인"],
+        "rows": [
+          { "symptom": "처음 그리기가 늦음, 스크롤이 끊김", "cause": "렌더링 파이프라인 (24.2)", "check": "Performance 탭의 Layout, Paint" },
+          { "symptom": "클릭에 늦게 반응, 화면 멈춤", "cause": "메인 스레드와 이벤트 루프 (24.3)", "check": "50ms를 넘는 긴 작업", "tone": "bad" },
+          { "symptom": "오래 켜 두면 느려지고 탭이 죽음", "cause": "힙과 GC (24.4)", "check": "Memory 탭 힙 스냅샷 비교" },
+          { "symptom": "용량 초과, 옛 데이터가 남음", "cause": "저장소 (24.5)", "check": "Application 탭" },
+          { "symptom": "요청이 줄을 서서 늦음", "cause": "네트워크 (24.6)", "check": "Network 탭의 폭포 그림" }
+        ] },
+      { "type": "callout", "tone": "accent",
+        "text": "브라우저에는 **일하는 줄이 하나뿐**입니다. 그 줄을 오래 붙잡는 코드가 화면을 멈춥니다." }
+    ],
+    "s24-1": [
+      { "type": "tree", "title": "여러 프로세스로 나뉜 브라우저",
+        "root": { "label": "브라우저", "sub": "2장의 프로세스 격리를 활용",
+          "children": [
+            { "label": "브라우저 프로세스", "sub": "주소창, 탭 관리, 네트워크 요청 조율" },
+            { "label": "렌더러 프로세스", "sub": "탭(사이트)마다 하나. 파싱, JS 실행, 그리기", "tone": "accent" },
+            { "label": "GPU 프로세스", "sub": "레이어 합성과 실제 그리기" },
+            { "label": "네트워크 서비스", "sub": "DNS 조회, 연결, HTTP 캐시" }
+          ] } },
+      { "type": "callout", "tone": "ok",
+        "text": "탭 하나가 죽어도 다른 탭이 사는 이유, 한 사이트가 다른 사이트 메모리를 못 읽는 이유가 이 **격리**입니다." }
+    ],
+    "s24-2": [
+      { "type": "flow", "title": "코드가 화면이 되기까지",
+        "nodes": [
+          { "label": "파싱", "sub": "HTML → DOM, CSS → CSSOM" },
+          { "label": "스타일 계산", "sub": "요소마다 최종 스타일" },
+          { "label": "레이아웃", "sub": "위치와 크기 (리플로우)" },
+          { "label": "페인트", "sub": "글자, 색, 그림자를 레이어별로" },
+          { "label": "합성", "sub": "GPU가 레이어를 겹침", "tone": "accent" },
+          { "label": "화면" }
+        ] },
+      { "type": "matrix", "title": "무엇을 바꾸면 어디부터 다시 하나",
+        "headers": ["바꾼 속성", "레이아웃", "페인트", "합성"],
+        "rows": [
+          ["`width`", "O", "O", "O"],
+          ["`color`", "X", "O", "O"],
+          ["`transform`, `opacity`", "X", "X", "O"]
+        ],
+        "caption": "애니메이션에 `transform`을 쓰라는 이유입니다." },
+      { "type": "cards", "title": "막는 것 두 가지",
+        "items": [
+          { "title": "CSS는 렌더링을 막음", "body": "CSSOM이 완성되기 전엔 그리지 않음. 첫 화면 CSS는 작고 빠르게", "tone": "warn" },
+          { "title": "일반 `<script>`는 파싱을 막음", "body": "받고 실행할 때까지 HTML 파싱 멈춤. `defer`나 `async`로 풂", "tone": "warn" }
+        ] }
+    ],
+    "s24-3": [
+      { "type": "cycle", "title": "이벤트 루프 한 바퀴",
+        "center": "메인 스레드 하나",
+        "items": [
+          { "label": "태스크 하나", "sub": "클릭, 타이머, 네트워크 콜백" },
+          { "label": "마이크로태스크", "sub": "Promise.then 등을 전부 비움" },
+          { "label": "렌더링 기회", "sub": "필요하면 스타일 → 레이아웃 → 페인트" }
+        ] },
+      { "type": "scale", "linear": true, "title": "시간 감각",
+        "items": [
+          { "label": "렌더링 간격", "value": 16.7, "display": "16.7ms (초당 60회)", "tone": "ok" },
+          { "label": "롱 태스크 기준", "value": 50, "display": "50ms 초과", "tone": "warn" },
+          { "label": "예: JS 한 번 실행", "value": 200, "display": "200ms 동안 클릭도 화면도 멈춤", "tone": "bad" }
+        ] },
+      { "type": "compare", "title": "브라우저에 차례를 돌려주는가",
+        "cols": [
+          { "title": "양보가 안 됨", "tone": "bad", "points": ["`Promise.then`", "이미 끝난 Promise에 `await`"], "foot": "마이크로태스크는 큐가 빌 때까지 연달아 실행" },
+          { "title": "양보가 됨", "tone": "ok", "points": ["`setTimeout`", "`scheduler.yield()`", "웹 워커로 보내기(별도 스레드)"], "foot": "새 태스크로 넘겨야 렌더링과 클릭이 끼어듦" }
+        ] }
+    ],
+    "s24-4": [
+      { "type": "cards", "title": "GC가 있어도 생기는 누수",
+        "items": [
+          { "title": "해제 안 한 리스너, 타이머, 구독", "tone": "bad" },
+          { "title": "제거했지만 변수가 붙잡은 DOM 노드", "tone": "bad" },
+          { "title": "끝없이 커지는 전역 캐시", "tone": "bad" }
+        ] },
+      { "type": "flow", "title": "오래 켜 두는 SPA의 결말",
+        "nodes": [
+          { "label": "누수", "sub": "대시보드, 메신저" },
+          { "label": "탭 메모리 수 GB", "tone": "warn" },
+          { "label": "탭이 죽음", "tone": "bad" }
+        ] }
+    ],
+    "s24-5": [
+      { "type": "matrix", "title": "브라우저 저장소",
+        "headers": ["저장소", "용량", "특징", "용도"],
+        "rows": [
+          ["쿠키", "약 4KB", "요청마다 서버로 자동 전송", "세션 ID (9장)"],
+          ["localStorage", "수 MB", "동기 API, 영구 보관", "간단한 설정값"],
+          ["sessionStorage", "수 MB", "탭이 닫히면 삭제", "탭 단위 임시 상태"],
+          ["IndexedDB", "큼", "비동기, 구조화된 데이터", "오프라인 데이터"],
+          ["Cache Storage", "큼", "서비스 워커가 요청/응답 저장", "오프라인, PWA"]
+        ] }
+    ],
+    "s24-6": [
+      { "type": "flow", "title": "주소 입력 뒤 차례로",
+        "nodes": [
+          { "label": "DNS", "sub": "6장" },
+          { "label": "TCP + TLS", "sub": "5, 7장" },
+          { "label": "HTTP 요청" }
+        ] },
+      { "type": "compare", "title": "동시에 몇 개를 받나",
+        "cols": [
+          { "title": "HTTP/1.1", "points": ["도메인당 동시 연결 약 6개", "넘으면 줄을 섬"], "tone": "warn" },
+          { "title": "HTTP/2, HTTP/3", "points": ["연결 하나에서 여러 요청 동시 처리"], "tone": "ok" }
+        ],
+        "caption": "프리로드 스캐너가 HTML을 미리 훑어 자원을 일찍 받습니다. JS로 뒤늦게 넣은 자원은 이 혜택을 못 받습니다." },
+      { "type": "cards", "title": "리소스 힌트",
+        "items": [
+          { "title": "`preconnect`", "body": "연결을 미리 맺기" },
+          { "title": "`preload`", "body": "지금 페이지에 꼭 필요한 자원 먼저" },
+          { "title": "`prefetch`", "body": "다음 페이지용 자원을 한가할 때" }
+        ] }
+    ],
+    "practice": [
+      { "type": "triage", "title": "버벅임의 종류별 원인과 확인",
+        "heads": ["상황", "원인", "확인·처방"],
+        "rows": [
+          { "symptom": "버튼 반응이 반 초 늦음", "cause": "메인 스레드를 긴 작업이 붙잡음", "check": "Performance 탭, CPU 4배 느리게", "tone": "bad" },
+          { "symptom": "긴 작업이 클릭을 막음", "cause": "5,000개를 한 번에 처리", "check": "40ms마다 양보, 순수 계산은 웹 워커" },
+          { "symptom": "스크롤할 때 끊김", "cause": "읽기와 쓰기를 번갈아 → 레이아웃 반복", "check": "모두 읽고 모두 쓰기, `IntersectionObserver`" },
+          { "symptom": "오래 켜 두면 느려지다 죽음", "cause": "정리 안 한 구독(메모리 누수)", "check": "힙 스냅샷 비교, `Detached` 노드" },
+          { "symptom": "뒤로 가기가 느림", "cause": "bfcache 제외(`unload`, `no-store`)", "check": "`pagehide` 사용, Application 탭" }
+        ] },
+      { "type": "flow", "title": "긴 작업을 기록으로 찾기",
+        "nodes": [
+          { "label": "CPU 4배 느리게", "sub": "사용자의 보급형 폰에 맞춤" },
+          { "label": "기록 → 클릭 → 멈춤" },
+          { "label": "Main 줄 빨간 표시", "sub": "50ms 이상 작업, 가장 넓은 막대가 범인", "tone": "accent" },
+          { "label": "색으로 판단", "sub": "보라(스타일·레이아웃)면 DOM 과다, 노랑(스크립트)면 무거운 계산" }
+        ] },
+      { "type": "matrix", "title": "스크립트 태그 고르기",
+        "headers": ["방식", "HTML 해석", "실행 시점", "용도"],
+        "rows": [
+          ["속성 없음", "멈춤", "즉시", "거의 쓰지 않음"],
+          ["`defer`, `type=\"module\"`", "계속", "해석이 끝난 뒤 순서대로", "앱 코드"],
+          ["`async`", "계속", "받는 즉시, 순서 보장 없음", "독립적인 서드파티"]
+        ] }
+    ]
+  }
+}

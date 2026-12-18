@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>장애 시뮬레이터 — Computer Wiki</title>
+<meta name="description" content="대규모 서비스 운영 교과서의 장애 상황을 시스템 지도, 지표, 진단 과정으로 보여 주는 시뮬레이터">
+<style>
+/* 장애 시뮬레이터 (CAwiki 이식판). 왼쪽 상황 목록, 가운데 지도와 지표, 오른쪽 진단 네 단계.
+   시나리오: ops/sim/scenarios*.js · 동작: ops/sim/app.js */
+/* CAwiki 토큰에 맞춘 시뮬레이터 색: 다크 기본 + 라이트, 구리 액센트 */
+:root {
+  /* Computer Wiki 종이 톤 */
+  --bg: #ECECE9; --surface: #F3F3F0; --sunken: #E4E4E0; --ink: #262D2E; --muted: #5D6563; --line: #D5D6D1;
+  --accent: #3F5D4A; --accent-soft: rgba(63,93,74,.10);
+  --ok: #3F6E4F; --warn: #8A6414; --bad: #A8452F; --bad-soft: rgba(168,69,47,.09); --ok-soft: rgba(63,110,79,.10); --warn-soft: rgba(138,100,20,.10);
+  --term-bg: #1E2426; --term-ink: #DCE2E0; --term-dim: #8E9A96;
+  --display: Arial, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --body: var(--display);
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", "D2Coding", Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.65 var(--body); }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 16px; grid-template-columns: 250px minmax(0, 1fr); }
+header.top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: baseline; }
+header.top h1 { font-size: 26px; }
+header.top p { color: var(--muted); max-width: 70ch; }
+nav.side { align-self: start; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+nav.side h2 { font-size: 14px; color: var(--muted); margin: 0 0 8px 4px; font-family: var(--body); font-weight: 500; }
+#list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+#list button { width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 2px; padding: 7px 9px; display: grid; grid-template-columns: 24px 1fr; gap: 0 6px; line-height: 1.35; }
+#list button:hover { background: var(--sunken); }
+#list button.on { background: var(--surface); border-color: var(--line); box-shadow: inset 3px 0 0 var(--accent); }
+#list .no { color: var(--accent); font: 12px var(--mono); padding-top: 3px; grid-row: span 2; font-variant-numeric: tabular-nums; }
+#list .nm { font-weight: 500; }
+#list .ch { color: var(--muted); font-size: 12px; }
+#stage { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; scroll-margin-top: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 2px; padding: 16px; }
+.head { grid-column: 1 / -1; display: grid; gap: 10px; }
+.head .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.head h2 { font-size: 22px; }
+#chap { color: var(--muted); font-size: 13px; }
+.pill { font-size: 12px; font-weight: 500; padding: 2px 10px; border-radius: 2px; border: 1px solid currentColor; }
+.pill.ok { color: var(--ok); background: var(--ok-soft); } .pill.warn { color: var(--warn); background: var(--warn-soft); } .pill.bad { color: var(--bad); background: var(--bad-soft); }
+.alertbox { border-left: 4px solid var(--bad); background: var(--bad-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; }
+.alertbox b { display: block; font-size: 12px; color: var(--bad); letter-spacing: .02em; }
+.tools { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; }
+.tools label { display: flex; gap: 6px; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 2px; padding: 5px 12px; }
+.btn:hover { background: var(--sunken); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 500; padding: 8px 16px; }
+.btn.primary:disabled { opacity: .55; cursor: default; }
+.obs { display: grid; gap: 12px; }
+.obs h3, .diag h3 { font-size: 16px; }
+.sub { color: var(--muted); font-size: 13px; }
+.mapbox { overflow-x: auto; }
+#map { width: 100%; min-width: 420px; height: auto; display: block; }
+.edge { stroke: var(--line); stroke-width: 2; }
+.node rect { fill: var(--sunken); stroke: var(--line); stroke-width: 1.5; }
+.node text { fill: var(--ink); font: 500 13px var(--body); }
+.node.bad rect { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 2.5; }
+.node.warn rect { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 2.5; }
+.node.healed rect { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 2; }
+.dot { fill: var(--accent); } .dot.fail { fill: var(--bad); }
+#tiles { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tile { border: 1px solid var(--line); border-radius: 2px; padding: 8px 10px 4px; display: grid; gap: 0; border-left-width: 4px; border-left-color: var(--ok); }
+.tile.warn { border-left-color: var(--warn); } .tile.bad { border-left-color: var(--bad); background: var(--bad-soft); }
+.tile .k { font-size: 12px; color: var(--muted); }
+.tile .vr { display: flex; gap: 4px; align-items: baseline; }
+.tile .v { font: 500 20px var(--mono); font-variant-numeric: tabular-nums; }
+.tile.bad .v { color: var(--bad); } .tile.warn .v { color: var(--warn); }
+.tile .u { font-size: 12px; color: var(--muted); }
+.spark { width: 100%; height: 28px; display: block; }
+.spark .line { fill: none; stroke: var(--muted); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.spark .area { fill: var(--muted); opacity: .12; }
+.tile.bad .spark .line { stroke: var(--bad); } .tile.bad .spark .area { fill: var(--bad); }
+.tile.warn .spark .line { stroke: var(--warn); } .tile.warn .spark .area { fill: var(--warn); }
+.diag { display: grid; gap: 18px; }
+.step { display: grid; gap: 8px; }
+.step > .lab { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.num { font: 500 12px var(--mono); color: var(--accent); background: var(--accent-soft); border-radius: 2px; padding: 1px 7px; }
+#candcount { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#cands { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+#cands li { border: 1px solid var(--line); border-radius: 2px; padding: 2px 11px 2px 8px; display: flex; gap: 6px; align-items: center; font-size: 13.5px; }
+#cands .mark { font: 600 12px var(--mono); color: var(--muted); width: 12px; text-align: center; }
+#cands li.dead { color: var(--muted); text-decoration: line-through; background: var(--sunken); border-style: dashed; }
+#cands li.hit { border-color: var(--bad); background: var(--bad-soft); font-weight: 500; } #cands li.hit .mark { color: var(--bad); }
+#translate { max-width: 68ch; }
+#checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+#checks li { border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+#checks li > button { width: 100%; text-align: left; background: var(--surface); border: 0; padding: 8px 10px; display: flex; gap: 10px; align-items: baseline; }
+#checks li > button:hover { background: var(--sunken); }
+#checks li.open > button { background: var(--sunken); cursor: default; }
+.kind { flex: none; font-size: 11.5px; font-weight: 500; border-radius: 2px; padding: 0 6px; border: 1px solid var(--line); color: var(--muted); min-width: 52px; text-align: center; }
+.kind.confirm { color: var(--accent); border-color: var(--accent); }
+.body { display: grid; gap: 0; }
+pre { margin: 0; font: 12.5px/1.6 var(--mono); white-space: pre; overflow-x: auto; }
+pre.cmd { background: var(--term-bg); color: var(--term-dim); padding: 8px 12px 2px; white-space: pre-wrap; word-break: break-all; }
+pre.out { background: var(--term-bg); color: var(--term-ink); padding: 2px 12px 10px; min-height: 1.6em; }
+.say { padding: 9px 12px; border-top: 1px solid var(--line); background: var(--accent-soft); font-size: 14px; }
+#end { display: grid; gap: 10px; border: 1px solid var(--line); border-radius: 2px; padding: 12px; }
+#end[hidden], .body[hidden], .say[hidden], #fixbody[hidden] { display: none; }
+#cause { font-weight: 500; }
+#fixbody { display: grid; gap: 8px; }
+#fixcmd { background: var(--term-bg); color: var(--term-ink); padding: 10px 12px; border-radius: 2px; white-space: pre-wrap; word-break: break-all; }
+.lesson { border-left: 4px solid var(--ok); background: var(--ok-soft); padding: 8px 12px; border-radius: 0 8px 8px 0; }
+.lesson b { display: block; font-size: 12px; color: var(--ok); }
+.foot { grid-column: 1 / -1; color: var(--muted); font-size: 13px; max-width: 80ch; }
+@media (min-width: 1081px) { .obs { position: sticky; top: 12px; } }
+@media (max-width: 1080px) { #stage { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); }
+  nav.side { position: static; }
+  #list { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  #tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tools { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* CAwiki 상단 바 */
+.cw-top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(16px); background: color-mix(in srgb, var(--bg) 76%, transparent); border-bottom: 1px solid var(--line); }
+.cw-top .in { max-width: 1440px; margin: 0 auto; padding: 0 16px; height: 56px; display: flex; align-items: center; gap: 20px; }
+.cw-brand { font-size: 13px; text-decoration: none; color: var(--ink); white-space: nowrap; }
+.cw-brand span { color: #929593; margin-left: 4px; }
+.cw-nav { margin-left: auto; display: flex; gap: 26px; }
+.cw-nav a { color: #929593; text-decoration: none; font-size: 11px; letter-spacing: .06em; min-height: 44px; display: inline-flex; align-items: center; }
+.cw-nav a:hover { color: var(--ink); }
+.cw-nav a[aria-current] { color: var(--ink); text-decoration: underline; text-underline-offset: 8px; }
+nav.side { top: 68px; max-height: calc(100vh - 80px); }
+#stage { scroll-margin-top: 68px; }
+@media (min-width: 1081px) { .obs { top: 68px; } }
+#chap a { color: var(--accent); text-decoration: none; }
+#chap a:hover { text-decoration: underline; }
+.booklink { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 760px) { .cw-brand span { display: none; } .cw-nav { gap: 16px; } }
+</style>
+</head>
+<body>
+<header class="cw-top"><div class="in">
+  <a class="cw-brand" href="./index.html#wiki" data-wiki-back>Computer Wiki <span>/ 서비스 운영</span></a>
+  <nav class="cw-nav" aria-label="서비스 운영">
+    <a href="./ops.html#map">시스템 지도</a>
+    <a href="./ops.html#path">학습 경로</a>
+    <a href="./sim.html" aria-current="page">장애 시뮬레이터</a>
+  </nav>
+</div></header>
+
+<div class="wrap">
+  <header class="top">
+    <h1>장애 시뮬레이터</h1>
+    <p>증상이 생기는 순간부터 원인을 확인하고 고칠 때까지를 그대로 보여 줍니다. 지도에서 요청이 어디서 막히는지 보고, 후보가 하나씩 지워지는 과정을 따라가세요. 원리는 <a class="booklink" href="./ops.html#path">교과서</a>의 같은 번호 장에 있습니다.</p>
+  </header>
+
+  <nav class="side" aria-label="상황 목록">
+    <h2 id="count">상황</h2>
+    <ol id="list"></ol>
+  </nav>
+
+  <main id="stage">
+    <section class="card head">
+      <div class="row">
+        <h2 id="title"></h2>
+        <span id="state" class="pill ok" role="status">정상</span>
+        <span id="chap"></span>
+        <div class="tools">
+          <label for="auto"><input id="auto" type="checkbox" checked> 진단 자동 진행</label>
+          <button id="again" class="btn" type="button">처음부터 다시</button>
+          <button id="next" class="btn" type="button">다음 상황</button>
+        </div>
+      </div>
+      <div class="alertbox"><b>들어온 신고와 알림</b><p id="alert"></p></div>
+    </section>
+
+    <section class="card obs" aria-label="관측">
+      <div>
+        <h3>시스템 지도</h3>
+        <p id="maphint" class="sub"></p>
+      </div>
+      <div class="mapbox"><svg id="map" viewBox="0 0 716 316" role="img" aria-label="요청이 지나가는 시스템 지도"></svg></div>
+      <div>
+        <h3>지금 보이는 지표</h3>
+        <p class="sub">대시보드가 보여 주는 값입니다. 평소 값에서 얼마나 벗어났는지 보세요.</p>
+      </div>
+      <div id="tiles"></div>
+    </section>
+
+    <section class="card diag" aria-label="진단">
+      <div class="step">
+        <div class="lab"><span class="num">1 지도</span><h3>원인이 될 수 있는 것들</h3><span id="candcount"></span></div>
+        <p class="sub">구조를 알면 후보는 유한합니다. 점검할 때마다 후보가 지워집니다.</p>
+        <ul id="cands"></ul>
+      </div>
+      <div class="step">
+        <div class="lab"><span class="num">2 번역</span><h3>증상을 원리의 말로 바꾸기</h3></div>
+        <p id="translate"></p>
+      </div>
+      <div class="step">
+        <div class="lab"><span class="num">3 질문</span><h3>정해진 순서로 묻고, 명령어로 확인하기</h3></div>
+        <p class="sub">자동 진행을 끄면 질문을 직접 눌러 볼 수 있습니다. 어떤 순서로 눌러도 됩니다.</p>
+        <ol id="checks"></ol>
+      </div>
+      <div id="end" hidden>
+        <div class="lab" style="display:flex;gap:10px;align-items:baseline"><span class="num">4 결론</span><h3>확인된 원인</h3></div>
+        <p id="cause"></p>
+        <div><button id="fixbtn" class="btn primary" type="button"></button></div>
+        <div id="fixbody" hidden>
+          <pre id="fixcmd"></pre>
+          <p id="fixsay"></p>
+          <div class="lesson"><b>다음에 같은 증상을 보면</b><p id="lesson"></p></div>
+        </div>
+      </div>
+    </section>
+
+    <p class="foot">수치와 명령 출력은 학습용으로 만든 예시입니다. 실제 시스템에서는 도구와 버전에 따라 출력 형식이 다릅니다.</p>
+  </main>
+</div>
+<script src="./ops/sim/scenarios.js?v=2"></script>
+<script src="./ops/sim/scenarios2.js?v=2"></script>
+<script src="./ops/sim/app.js?v=4"></script>
+<script>document.addEventListener('click',function(e){if(e.target.closest('[data-wiki-back]'))try{sessionStorage.setItem('cw-wiki-tab','ops')}catch(_){}});</script>
+</body>
+</html>

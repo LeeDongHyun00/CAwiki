@@ -1,0 +1,105 @@
+{
+  "id": "ch36",
+  "hook": "남은 가설을 틀릴 수 있는 예측으로 바꾸고, 명령 한 줄의 결과로 유지하거나 버린다.",
+  "sections": {
+    "s0": [
+      { "type": "flow", "title": "가설을 확인할 수 있는 예측으로",
+        "nodes": [
+          { "label": "가설", "sub": "메모리가 부족해 커널이 프로세스를 죽였다" },
+          { "label": "예측", "sub": "그렇다면 dmesg에 \"Out of memory: Killed process\"가 있을 것" },
+          { "label": "명령", "sub": "`dmesg -T | grep -i \"out of memory\"`", "tone": "accent" },
+          { "label": "결과", "sub": "있다 / 없다" }
+        ] },
+      { "type": "branch", "title": "결과에 따라 갈라진다",
+        "from": { "label": "명령의 결과" },
+        "to": [
+          { "edge": "있다", "label": "가설 유지", "sub": "다음 질문: 왜 부족해졌나", "tone": "ok" },
+          { "edge": "없다", "label": "가설 폐기", "sub": "다음 후보로", "tone": "muted" }
+        ] },
+      { "type": "callout", "tone": "accent",
+        "text": "좋은 확인은 **틀릴 수 있는** 확인입니다.",
+        "sub": "어떤 결과가 나와도 가설이 유지된다면 그 명령은 아무것도 알려 주지 않습니다." }
+    ],
+    "s1": [
+      { "type": "triage", "title": "가설과 확인 짝짓기 ① 서버 한 대 안",
+        "heads": ["가설", "확인", "맞다면 보이는 것"],
+        "rows": [
+          { "symptom": "CPU가 포화됐다", "cause": "`uptime`, `top`", "check": "load average > 코어 수, us 또는 sy 높음" },
+          { "symptom": "디스크를 기다린다", "cause": "`top`, `iostat -xz 1`", "check": "wa 높음, await와 %util 높음" },
+          { "symptom": "메모리가 모자란다", "cause": "`free -m`, `vmstat 1`", "check": "available 바닥, si와 so가 0이 아님" },
+          { "symptom": "커널이 죽였다", "cause": "`dmesg -T`, 종료 코드", "check": "Out of memory 기록, 137(=128+9, SIGKILL일 뿐. OOM 기록이 함께 있어야 확정)", "tone": "bad" },
+          { "symptom": "디스크가 가득 찼다", "cause": "`df -h`, `df -i`", "check": "Use% 100 또는 IUse% 100" },
+          { "symptom": "파일을 너무 많이 열었다", "cause": "`ls /proc/PID/fd | wc -l`, `/proc/PID/limits`의 Max open files", "check": "두 값이 거의 같음 (셸의 `ulimit -n`은 서비스와 다를 수 있음)" },
+          { "symptom": "남을 기다린다", "cause": "스레드 덤프, 트레이스", "check": "다수의 스레드가 같은 소켓 읽기에서 대기" }
+        ] },
+      { "type": "triage", "title": "가설과 확인 짝짓기 ② DB, 네트워크, 배포, 큐",
+        "heads": ["가설", "확인", "맞다면 보이는 것"],
+        "rows": [
+          { "symptom": "쿼리가 느리다", "cause": "느린 쿼리 로그, `EXPLAIN ANALYZE` (UPDATE·DELETE엔 `EXPLAIN`만)", "check": "Seq Scan, 버려지는 행이 많음" },
+          { "symptom": "락에 걸렸다", "cause": "DB의 락 대기 조회", "check": "한 트랜잭션이 여러 쿼리를 막음" },
+          { "symptom": "연결 풀이 바닥났다", "cause": "풀 지표, DB 활성 연결 수", "check": "사용 중 연결이 최대치, 대기 시간 증가" },
+          { "symptom": "캐시가 비었다", "cause": "적중률, 키의 TTL", "check": "적중률 급락, DB 쿼리 수 급증" },
+          { "symptom": "DNS가 옛 주소를 준다", "cause": "`dig` 을 여러 DNS 서버에", "check": "서버마다 답이 다름" },
+          { "symptom": "인증서가 만료됐다", "cause": "`curl -v`, `openssl x509 -noout -dates`", "check": "certificate has expired, notAfter가 과거" },
+          { "symptom": "방화벽이 막는다", "cause": "`nc -zv 호스트 포트`", "check": "timeout (거부가 아니라 무응답)" },
+          { "symptom": "서비스가 떠 있지 않다", "cause": "`nc -zv`, `ss -lntp`", "check": "connection refused, 포트를 듣는 프로세스 없음" },
+          { "symptom": "특정 서버만 고장이다", "cause": "서버별 오류율", "check": "한 대에만 몰림" },
+          { "symptom": "새 버전이 원인이다", "cause": "버전별 오류율, 롤백", "check": "새 버전에만 몰림, 롤백하면 사라짐" },
+          { "symptom": "큐가 밀렸다", "cause": "큐 길이, 가장 오래된 메시지의 나이", "check": "둘 다 계속 증가" },
+          { "symptom": "재시도가 부하를 만든다", "cause": "요청 수와 고유 사용자 수 비교", "check": "사용자는 그대로인데 요청만 늘어남", "tone": "warn" }
+        ] }
+    ],
+    "s2": [
+      { "type": "cards", "title": "생각이 빠지기 쉬운 함정과 벗어나는 법",
+        "items": [
+          { "tag": "함정", "title": "처음 본 이상에 꽂힘", "body": "첫 ERROR를 원인으로 단정 → 그 오류가 장애 전에도 있었는지 확인" },
+          { "tag": "함정", "title": "같이 일어난 것을 원인으로", "body": "CPU가 오르자 느려졌으니 CPU 탓 → 무엇이 먼저였는지 시각 비교. 재시도로 CPU가 오른 결과일 수 있다" },
+          { "tag": "함정", "title": "평균만 봄", "body": "평균 응답 시간은 정상 → p99와 분포, 쪼갠 그래프를 본다" },
+          { "tag": "함정", "title": "최근에 겪은 것만 의심", "body": "지난번이 DB였으니 이번에도 DB → 네 질문을 순서대로 다시" },
+          { "tag": "함정", "title": "확인 없이 여러 개를 동시에 고침", "body": "설정 셋을 한꺼번에 변경 → 한 번에 하나만 바꾸고 결과를 본다" },
+          { "tag": "함정", "title": "정상 값을 모름", "body": "load 8이 높은지 낮은지 모름 → 평소 대시보드를 자주 봐서 기준을 익힌다" },
+          { "tag": "함정", "title": "증상을 원인으로 기록", "body": "\"원인: DB CPU 100%\" → \"왜\"를 한 번 더. 무엇이 DB를 바쁘게 했나", "tone": "warn" }
+        ] }
+    ],
+    "s3": [
+      { "type": "flow", "dir": "v", "title": "다섯 번의 왜: 실수가 가능했던 구조까지",
+        "nodes": [
+          { "label": "왜 업로드가 실패했나", "sub": "디스크가 가득 찼다", "tone": "bad" },
+          { "label": "왜 가득 찼나", "sub": "디버그 로그가 78GB였다" },
+          { "label": "왜 그렇게 커졌나", "sub": "디버그 로그를 켠 뒤 끄지 않았고, 로그 회전이 없었다" },
+          { "label": "왜 미리 몰랐나", "sub": "디스크 사용률 알림이 없었다" },
+          { "label": "왜 알림이 없었나", "sub": "서버를 만들 때 기본 알림을 붙이는 절차가 없었다", "tone": "accent" }
+        ] },
+      { "type": "callout", "tone": "ok",
+        "text": "고칠 것: **로그 회전**, **디스크 알림**, 서버 생성 템플릿에 **기본 알림** 포함",
+        "sub": "마지막 답이 사람의 실수라면 아직 끝이 아닙니다." }
+    ],
+    "s4": [
+      { "type": "flow", "title": "서버 없이 진단을 연습하는 네 단계",
+        "nodes": [
+          { "label": "1. 시뮬레이터 자동 진행", "sub": "점이 어디서 밀리는지, 어느 지표가 움직이는지, 명령이 어떤 후보를 지우는지 따라가기" },
+          { "label": "2. 자동 진행 끄고 직접", "sub": "신고를 34장 번역표로 번역, 질문 순서 정하기, 출력을 예측하고 비교", "tone": "accent" },
+          { "label": "3. 실전 활용 절 가리고 읽기", "sub": "상황 제목만 보고 무엇부터 확인할지 적은 뒤 맞춰 보기" },
+          { "label": "4. 공개된 장애 회고 읽기", "sub": "원인보다 어떤 순서로 의심했는가에 밑줄" }
+        ] },
+      { "type": "triage", "title": "장애 시뮬레이터의 대표 상황 13가지",
+        "heads": ["상황", "핵심 단서", "배우는 장"],
+        "rows": [
+          { "symptom": "API가 갑자기 느려졌다", "cause": "load average가 코어 수의 네 배", "check": "2장, 20장" },
+          { "symptom": "프로세스가 이유 없이 죽는다", "cause": "로그 없이 SIGKILL, 종료 코드 137", "check": "2장" },
+          { "symptom": "쓰기만 실패한다", "cause": "No space left on device", "check": "1장, 2장" },
+          { "symptom": "한 API만 느리다", "cause": "트레이스의 긴 막대, Seq Scan", "check": "10장" },
+          { "symptom": "남의 장애에 우리가 멈췄다", "cause": "CPU는 한가한데 스레드 전부 대기", "check": "5장, 14장" },
+          { "symptom": "정각마다 DB가 치솟는다", "cause": "요청 수는 그대로, 적중률 급락", "check": "11장" },
+          { "symptom": "일부 사용자만 접속이 안 된다", "cause": "오류율이 아니라 요청 수 감소", "check": "6장" },
+          { "symptom": "정각에 모든 접속이 끊겼다", "cause": "서버 안에서는 되고 밖에서 안 됨", "check": "7장" },
+          { "symptom": "배포 직후 오류가 늘었다", "cause": "오류율 30%는 새 버전 파드의 비율", "check": "16장" },
+          { "symptom": "세 번에 한 번 실패한다", "cause": "오류율 33%는 서버 세 대 중 한 대", "check": "12장" },
+          { "symptom": "메일이 몇 시간째 오지 않는다", "cause": "큐 길이와 가장 오래된 메시지의 나이", "check": "13장" },
+          { "symptom": "짧은 장애가 끝나지 않는다", "cause": "사용자는 그대로, 요청만 네 배", "check": "14장" },
+          { "symptom": "배포 후 화면이 하얗게 된다", "cause": "옛 릴리스에서만 나는 오류", "check": "30장" }
+        ],
+        "caption": "시뮬레이터의 상황 번호는 장 번호와 같고, 각 장 첫머리에 해당 상황이 적혀 있습니다." }
+    ]
+  }
+}

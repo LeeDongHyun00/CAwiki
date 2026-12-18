@@ -72,6 +72,18 @@ CPU, GPU, 메모리, 저장장치 등 부품이 펼쳐지고 메인보드에 모
 | [게임 로딩 화면의 정체](https://leedonghyun00.github.io/CAwiki/#story/loading/0) | 게임 자산 읽기 → 메모리·GPU 준비 → 장면 표시 |
 | [화면이 영상 파일이 되기까지](https://leedonghyun00.github.io/CAwiki/#story/record/0) | 화면 캡처 → 프레임 처리·인코딩 → 파일 저장 |
 
+### 6. 서비스 운영 — 요청 하나가 지나는 길
+
+[교과서](https://leedonghyun00.github.io/CAwiki/ops.html) · [장애 시뮬레이터](https://leedonghyun00.github.io/CAwiki/sim.html)
+
+메인의 `서비스 운영` 탭에서 들어갑니다. 「대규모 서비스 운영 교과서」 36장을 브라우저에서 DB까지 이어지는 **한 장의 시스템 지도** 위에 올렸습니다.
+
+- **첫 화면** (`ops.html`): 시스템 지도에서 상자를 누르면 그 상자를 다루는 장이 열립니다. 숫자가 붙은 상자는 그곳에서 나는 장애 상황으로 이어지고, `요청 하나의 여정 재생`은 요청이 지나는 순서대로 상자를 밝힙니다. 아래에 7부 학습 경로와 장애 상황 31가지가 있습니다.
+- **장 화면** (`ops.html#ch5`): 왼쪽에 이 장의 자리만 밝힌 미니 지도와 절 목차가 있습니다. 절마다 **도식이 먼저** 나오고(39개 단위, 도식 690개), 원문은 `본문 읽기` 아래에 접혀 있습니다. 시뮬레이터가 있는 장은 머리의 카드에서 그 상황으로 바로 갑니다.
+- **장애 시뮬레이터** (`sim.html#<상황 id>`): 한 상황을 지도, 지표, 진단 4단계로 재생합니다. 상단의 `교과서 N장` 링크로 돌아옵니다.
+
+원문은 `ops/data/textbook.md`에 있습니다. 고치면 `node tools/build_ops.mjs`로 `ops/data/book.json`을 다시 만듭니다. 절마다의 도식은 `ops/data/viz/<장 id>.json`에 데이터로 적고 `node tools/validate_viz.mjs`로 검사합니다(규격: `docs/ops-viz-spec.md`).
+
 ## 파일 구조
 
 현재 메인 앱은 `index.html` 하나에서 `#wiki`, `#object/cpu`, `#map`, `#story/boot/0` 같은 해시 주소로 화면을 전환합니다. 관계지도 공간은 별도 HTML을 iframe으로 불러옵니다.

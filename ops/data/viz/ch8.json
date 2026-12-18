@@ -1,0 +1,234 @@
+{
+  "id": "ch8",
+  "hook": "로드밸런서 뒤에서 요청을 받아 넘기는 프록시와, 풀과 타임아웃으로 버티며 일하는 앱 서버의 안쪽.",
+  "sections": {
+    "inmap": [
+      {
+        "type": "flow",
+        "dir": "v",
+        "title": "요청이 앱 서버 안으로 들어가는 길",
+        "nodes": [
+          { "label": "로드밸런서", "tone": "muted" },
+          { "label": "리버스 프록시·웹 서버 (Nginx)", "sub": "TLS 종료, 정적 파일, 압축, 뒤로 넘기기 (8.1, 8.2)", "edge": "유지 연결(keep-alive)" },
+          { "label": "요청 대기열", "sub": "앱 서버 프로세스 (8.3)" },
+          { "label": "스레드 풀 또는 이벤트 루프", "tone": "accent" },
+          { "label": "라우팅 → 미들웨어 → 핸들러" }
+        ],
+        "caption": "서버는 아무것도 기억하지 않는다(무상태): 그래야 여러 대로 늘릴 수 있다 (8.4)."
+      },
+      {
+        "type": "branch",
+        "title": "핸들러가 기다리는 곳",
+        "from": { "label": "핸들러", "sub": "대부분의 시간은 기다림" },
+        "to": [
+          { "edge": "DB 연결 풀", "label": "DB", "tone": "accent" },
+          { "edge": "HTTP 클라이언트 풀", "label": "외부 API" },
+          { "edge": "캐시 클라이언트", "label": "캐시" }
+        ]
+      },
+      {
+        "type": "triage",
+        "title": "부품별 고장 증상과 확인",
+        "heads": ["고장 나면 보이는 것", "부품: 하는 일", "확인"],
+        "rows": [
+          { "symptom": "502, 504, 앱 로그에는 흔적 없음", "cause": "**리버스 프록시**: 받아서 뒤로 넘김 (8.1, 8.2)", "check": "프록시 오류 로그, 양쪽 타임아웃", "tone": "bad" },
+          { "symptom": "CPU는 한가한데 응답 없음", "cause": "**스레드 풀**: 동시 처리 수 (8.3)", "check": "스레드 덤프, 풀 사용률", "tone": "warn" },
+          { "symptom": "연결을 얻으려 기다리다 타임아웃", "cause": "**연결 풀**: DB·외부 연결 재사용 (8.3)", "check": "풀 대기 시간, 활성 연결 수", "tone": "warn" },
+          { "symptom": "클라이언트 오류, 버전 불일치", "cause": "**API 설계**: 요청·응답의 약속 (8.5)", "check": "4xx 비율, 경로별 오류" },
+          { "symptom": "429, 401이 한꺼번에", "cause": "**API 게이트웨이**: 인증·제한·라우팅 (8.6)", "check": "게이트웨이 로그, 제한 설정" }
+        ],
+        "caption": "외워 둘 한 줄: 앱 서버는 대부분의 시간을 계산이 아니라 기다림에 씁니다. 그래서 풀의 크기와 타임아웃이 앱 서버의 건강을 정합니다."
+      }
+    ],
+    "s8-1": [
+      {
+        "type": "compare",
+        "title": "웹 서버와 WAS",
+        "cols": [
+          {
+            "title": "웹 서버",
+            "sub": "Nginx, Apache, Envoy, Caddy",
+            "points": ["정적 파일 제공", "TLS 종료", "리버스 프록시", "압축, 요청 제한"],
+            "foot": "강점: 적은 자원으로 수만 연결"
+          },
+          {
+            "title": "애플리케이션 서버(WAS)",
+            "sub": "Spring Boot(내장 Tomcat), Node.js, Django, Gin",
+            "tone": "accent",
+            "points": ["비즈니스 로직 실행", "DB 조회", "동적 응답 생성"],
+            "foot": "강점: 복잡한 로직"
+          }
+        ]
+      }
+    ],
+    "s8-2": [
+      {
+        "type": "compare",
+        "title": "누구 편에 서는가",
+        "cols": [
+          { "title": "포워드 프록시", "sub": "클라이언트 쪽", "points": ["클라이언트를 대신해 외부에 요청", "예: 회사 내부망의 인터넷 프록시"], "tone": "muted" },
+          { "title": "리버스 프록시", "sub": "서버 쪽", "points": ["서버를 대신해 요청을 받음", "클라이언트는 뒤의 서버를 모름"], "tone": "accent" }
+        ]
+      },
+      {
+        "type": "branch",
+        "title": "Nginx 설정이 하는 일",
+        "from": { "label": "`listen 443 ssl http2`", "sub": "`server_name shop.example.com`, 인증서로 TLS 종료" },
+        "to": [
+          { "edge": "`location /static/`", "label": "`/var/www`에서 직접", "sub": "`expires 30d`" },
+          { "edge": "`location /` → `proxy_pass`", "label": "`upstream app`", "sub": "10.0.2.11:8080, 10.0.2.12:8080, `keepalive 64`", "tone": "accent" }
+        ],
+        "caption": "Host와 X-Forwarded-For를 넘기고 `proxy_read_timeout 30s`. 그 밖에 압축, 캐싱, 느린 클라이언트 버퍼링, 요청 크기 제한, 접근 로그도 맡습니다."
+      }
+    ],
+    "s8-3": [
+      {
+        "type": "layers",
+        "title": "계층형 구조",
+        "items": [
+          { "tag": "1", "label": "Controller (프레젠테이션)", "sub": "HTTP 요청 받기, 입력 검증, 응답 변환" },
+          { "tag": "2", "label": "Service (비즈니스 로직)", "sub": "\"주문하기\", \"재고 차감\", 트랜잭션 경계", "tone": "accent" },
+          { "tag": "3", "label": "Repository (데이터 접근)", "sub": "DB와 외부 저장소 호출" }
+        ]
+      },
+      {
+        "type": "cards",
+        "title": "운영 관점 자원",
+        "items": [
+          { "title": "스레드 풀", "body": "동시 처리 요청 수 (Tomcat 기본 200)" },
+          { "title": "DB 커넥션 풀", "body": "HikariCP 등. 넘치면 대기. 서버 수 × 풀 크기 ≤ DB 최대 연결 수" },
+          { "title": "타임아웃", "body": "없으면 느린 외부 API 하나가 스레드를 전부 붙잡아 서버 전체가 멈춤", "tone": "bad" },
+          { "title": "힙 메모리와 GC", "body": "JVM의 Stop-the-world 멈춤이 지연 원인", "tone": "warn" }
+        ]
+      }
+    ],
+    "s8-4": [
+      {
+        "type": "compare",
+        "title": "상태를 어디에 두나",
+        "cols": [
+          { "title": "서버 메모리·로컬 디스크", "tone": "bad", "points": ["세션, 업로드 파일을 서버에", "다른 서버로 가면 없음"] },
+          { "title": "외부 저장소", "sub": "Redis, DB, 객체 스토리지", "tone": "ok", "points": ["어떤 서버가 받아도 같은 결과", "서버를 언제든 추가·제거"] }
+        ]
+      },
+      {
+        "type": "cards",
+        "title": "12-Factor App 지침",
+        "items": [
+          { "title": "설정은 환경 변수로" },
+          { "title": "로그는 표준 출력으로" },
+          { "title": "프로세스는 무상태로", "tone": "accent" },
+          { "title": "빠른 시작과 우아한 종료" }
+        ]
+      }
+    ],
+    "s8-5": [
+      {
+        "type": "cmds",
+        "title": "REST: 자원은 URL, 행위는 메서드",
+        "items": [
+          { "cmd": "GET    /users/42", "what": "사용자 조회" },
+          { "cmd": "POST   /users", "what": "사용자 생성" },
+          { "cmd": "PATCH  /users/42", "what": "일부 수정" },
+          { "cmd": "GET    /users/42/orders", "what": "그 사용자의 주문 목록" }
+        ]
+      },
+      {
+        "type": "compare",
+        "title": "API 방식",
+        "cols": [
+          { "title": "REST + JSON", "points": ["단순, 보편적", "캐시에 유리"], "foot": "공개 API, 웹·앱 백엔드" },
+          { "title": "GraphQL", "points": ["필요한 필드만 골라 요청"], "foot": "화면이 다양한 프론트엔드" },
+          { "title": "gRPC", "points": ["바이너리, 스키마 강제", "빠름, 스트리밍"], "foot": "내부 서비스 간 통신" }
+        ]
+      },
+      {
+        "type": "cards",
+        "title": "대규모 API 설계 요소",
+        "items": [
+          { "title": "커서 페이지네이션", "body": "`OFFSET`은 뒤로 갈수록 느림. 마지막 ID 기준으로" },
+          { "title": "버전 관리", "body": "`/v1`, `/v2`. 필드 추가는 OK, 삭제·의미 변경은 새 버전" },
+          { "title": "에러 형식 통일", "body": "상태 코드 + 기계용 에러 코드 + 사람용 메시지" },
+          { "title": "요청 제한", "body": "사용자·IP·키별. 초과 시 429. 토큰 버킷, 슬라이딩 윈도우" },
+          { "title": "멱등성 키", "body": "7장 참고" }
+        ]
+      }
+    ],
+    "s8-6": [
+      {
+        "type": "branch",
+        "title": "API 게이트웨이: 단일 입구",
+        "from": { "label": "API 게이트웨이", "sub": "인증, 요청 제한, 라우팅, 로깅, 응답 조합", "tone": "accent" },
+        "to": [
+          { "label": "서비스 A" },
+          { "label": "서비스 B" },
+          { "label": "서비스 C" }
+        ],
+        "caption": "예: AWS API Gateway, Kong, Spring Cloud Gateway."
+      }
+    ],
+    "s8-7": [
+      {
+        "type": "compare",
+        "title": "모놀리식과 마이크로서비스",
+        "cols": [
+          {
+            "title": "모놀리식",
+            "sub": "하나의 코드베이스, 하나의 배포",
+            "points": ["장점: 단순, 트랜잭션·디버깅 쉬움", "단점: 커지면 빌드·배포가 느리고 얽힘"],
+            "foot": "초기 제품, 작은 팀"
+          },
+          {
+            "title": "마이크로서비스",
+            "sub": "기능별 독립 서비스, 독립 배포",
+            "points": ["장점: 팀별 독립 개발, 부분 확장, 장애 격리", "단점: 네트워크 비용, 분산 트랜잭션, 운영 복잡도 폭증"],
+            "foot": "수십 개 팀이 한 제품을 만들 때"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "text": "대부분은 잘 나뉜 **모듈러 모놀리스**로 시작한다.",
+        "sub": "마이크로서비스는 기술보다 조직 문제의 해법인 경우가 많다 (콘웨이의 법칙).",
+        "tone": "accent"
+      }
+    ],
+    "practice": [
+      {
+        "type": "cmds",
+        "title": "Nginx 핵심 줄과 대응 개념",
+        "items": [
+          { "cmd": "keepalive 64;", "what": "뒤 서버와 연결 재사용 (5장). 아래 두 줄과 함께여야 확실히 동작" },
+          { "cmd": "proxy_http_version 1.1; proxy_set_header Connection '';", "what": "없으면 요청마다 새 연결을 맺을 수 있음" },
+          { "cmd": "proxy_set_header X-Forwarded-For ...", "what": "실제 사용자 IP 전달 (4장)" },
+          { "cmd": "proxy_connect_timeout 2s; proxy_read_timeout 30s;", "what": "계층별 타임아웃 (5장)" },
+          { "cmd": "client_max_body_size 10m;", "what": "업로드 크기 제한" },
+          { "cmd": "limit_req_zone ... rate=10r/s; limit_req zone=api burst=20 nodelay; limit_req_status 429;", "what": "IP당 초당 10회. zone은 정의뿐, `limit_req`가 있어야 제한. 기본 응답은 503" },
+          { "cmd": "listen 443 ssl; http2 on;", "what": "1.25.1부터 `listen ... http2` 대신" }
+        ]
+      },
+      {
+        "type": "compare",
+        "title": "헬스 체크는 둘로 나눈다",
+        "cols": [
+          { "title": "`/livez`", "sub": "프로세스가 살아 있는가", "points": ["실패하면 재시작", "DB 상태를 넣으면 DB 장애 때 전 서버가 재시작 반복"], "tone": "warn" },
+          { "title": "`/readyz`", "sub": "지금 트래픽을 받을 수 있는가", "points": ["실패하면 LB에서 잠시 뺌", "시작 중·종료 중엔 실패 응답"], "tone": "ok" }
+        ]
+      },
+      {
+        "type": "seq",
+        "title": "배포 없이 드문드문 502: 유휴 시간 불일치",
+        "actors": ["프록시·LB", "앱"],
+        "steps": [
+          { "note": "앞쪽 유휴 60초 (ALB 기본)", "at": "프록시·LB", "tone": "muted" },
+          { "note": "뒤쪽 유휴 5초 (Node.js 기본)", "at": "앱", "tone": "muted" },
+          { "note": "연결이 조용히 쉬는 중", "at": "앱" },
+          { "from": "앱", "to": "프록시·LB", "label": "유휴 시간 끝, 연결 닫음", "dashed": true },
+          { "from": "프록시·LB", "to": "앱", "label": "같은 연결로 요청 (같은 순간)", "tone": "bad" },
+          { "note": "앱에 닿지 못함 → 502", "at": "프록시·LB", "tone": "bad" }
+        ],
+        "caption": "연결은 항상 앞쪽이 먼저 닫도록, 뒤쪽의 유휴 시간을 앞쪽보다 길게(예: 65초) 잡습니다. 시뮬레이터 8번 상황."
+      }
+    ]
+  }
+}

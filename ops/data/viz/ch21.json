@@ -1,0 +1,134 @@
+{
+  "id": "ch21",
+  "hook": "DB 옆에 파일·검색·분석용 저장소를 두고, 원본 하나에서 사본들로 데이터를 옮기는 길을 놓는다.",
+  "sections": {
+    "inmap": [
+      { "type": "branch", "title": "원본 하나, 사본 여럿",
+        "from": { "label": "DB: 원본 (OLTP)", "sub": "한 건씩 빠르게 읽고 씀 (21.3)", "tone": "accent" },
+        "to": [
+          { "edge": "변경 이벤트 → 색인기", "label": "검색 엔진", "sub": "단어로 찾기, 역색인 (21.2)" },
+          { "edge": "추출, 변환, 적재", "label": "웨어하우스 (OLAP)", "sub": "많은 행을 모아 집계 (21.3, 21.4)" }
+        ],
+        "caption": "파일은 따로: 객체 스토리지(키로 넣고 꺼냄, 거의 무한, 싸다) → CDN → 사용자. 업로드는 서명된 주소로 브라우저에서 직접(21.1)." },
+      { "type": "triage", "title": "저장소별로 잘못되면 보이는 것",
+        "heads": ["잘못되면 보이는 것", "부품 (잘하는 일)", "확인"],
+        "rows": [
+          { "symptom": "403(권한), 404(키 오류), 비용 급증", "cause": "객체 스토리지 (큰 파일을 싸게)", "check": "버킷 정책, 접근 기록" },
+          { "symptom": "새 데이터가 안 나옴, 결과가 원본과 다름", "cause": "검색 엔진 (단어와 조건으로 찾기)", "check": "색인 지연, 원본과 건수 비교" },
+          { "symptom": "숫자가 서비스 화면과 다름", "cause": "웨어하우스 (대량 집계와 분석)", "check": "마지막 적재 시각" },
+          { "symptom": "사본이 과거에 머묾", "cause": "파이프라인 (원본에서 사본으로)", "check": "작업 성공 여부와 지연", "tone": "warn" }
+        ] },
+      { "type": "callout", "tone": "accent",
+        "text": "원본은 하나이고 나머지는 **사본**입니다.",
+        "sub": "사본이 이상하면 원본과 옮기는 길을 차례로 봅니다. 용도별 저장소 고르기 = 폴리글랏 퍼시스턴스." }
+    ],
+    "s21-1": [
+      { "type": "seq", "title": "Presigned URL: 서버를 거치지 않는 업로드",
+        "actors": ["클라이언트", "서버", "객체 스토리지"],
+        "steps": [
+          { "from": "클라이언트", "to": "서버", "label": "업로드하고 싶어요" },
+          { "from": "서버", "to": "클라이언트", "label": "짧게 유효한 서명 URL" },
+          { "from": "클라이언트", "to": "객체 스토리지", "label": "직접 업로드", "tone": "accent" },
+          { "note": "서버 대역폭을 아낌", "at": "서버", "tone": "ok" }
+        ] },
+      { "type": "compare", "title": "객체 스토리지 (S3, GCS, Azure Blob)",
+        "cols": [
+          { "title": "잘 맞는 것", "tone": "ok", "points": ["사실상 무한한 용량, 높은 내구성, 싼 단가", "사용자 업로드 파일 (서버는 무상태)", "CDN 앞에 두고 배포, 버킷은 기본 비공개"] },
+          { "title": "안 맞는 것", "tone": "warn", "points": ["파일 일부만 수정 (통째로 교체해야 함)", "자주 바뀌는 작은 데이터"] }
+        ] },
+      { "type": "callout", "tone": "warn",
+        "text": "수명 주기 정책으로 오래된 파일을 싼 등급으로 옮기되, **자주 읽는 파일을 옮기면 오히려 비싸질 수 있습니다**.",
+        "sub": "싼 등급은 꺼낼 때 요금과 최소 보관 기간이 있고, 아카이브는 꺼내는 데 몇 분~몇 시간." }
+    ],
+    "s21-2": [
+      { "type": "flow", "title": "원본은 DB, 검색은 사본",
+        "nodes": [
+          { "label": "DB", "sub": "진실 공급원", "tone": "accent", "edge": "CDC, 메시지 큐" },
+          { "label": "검색 엔진", "sub": "Elasticsearch / OpenSearch" }
+        ],
+        "caption": "반영에 약간의 지연이 있습니다(최종적 일관성). `LIKE '%키워드%'`는 인덱스를 못 타고 관련도 순위도 못 매깁니다." },
+      { "type": "cards", "title": "검색 엔진의 부품",
+        "items": [
+          { "title": "역색인", "body": "단어 → 그 단어가 들어간 문서 목록. 책 뒤의 찾아보기", "tone": "accent" },
+          { "title": "형태소 분석", "body": "\"서버가\", \"서버를\" → \"서버\" (Nori 등)" },
+          { "title": "관련도 점수", "body": "BM25. 벡터 검색과 섞으면 하이브리드 검색" },
+          { "title": "샤드와 레플리카", "body": "인덱스를 나누고 복제 (14장 개념 그대로)" }
+        ] }
+    ],
+    "s21-3": [
+      { "type": "compare", "title": "OLTP와 OLAP",
+        "cols": [
+          { "title": "OLTP", "sub": "서비스용", "points": ["\"주문 9001번을 저장/조회\"", "작은 읽기/쓰기 다수", "행 기반"], "foot": "MySQL, PostgreSQL" },
+          { "title": "OLAP", "sub": "분석용", "tone": "accent", "points": ["\"지난달 지역별 매출 합계\"", "대량 스캔과 집계", "**열 기반** (필요한 컬럼만, 압축률 높음)"], "foot": "BigQuery, Redshift, Snowflake, ClickHouse" }
+        ],
+        "caption": "운영 DB에서 무거운 분석 쿼리를 돌리면 서비스가 느려지므로 분석은 별도 저장소로." }
+    ],
+    "s21-4": [
+      { "type": "flow", "title": "데이터 파이프라인", "dir": "v",
+        "nodes": [
+          { "label": "운영 DB / 앱 이벤트 / 로그", "edge": "CDC, Kafka, 배치 추출" },
+          { "label": "데이터 레이크", "sub": "S3에 원본 보관, Parquet 같은 열 포맷", "edge": "변환: Spark, dbt" },
+          { "label": "데이터 웨어하우스", "sub": "정제된 분석 테이블", "tone": "accent" },
+          { "label": "BI 대시보드, 리포트, ML 학습, 추천" }
+        ] },
+      { "type": "compare", "title": "ETL vs ELT",
+        "cols": [
+          { "title": "ETL", "points": ["변환한 뒤 적재"] },
+          { "title": "ELT", "tone": "accent", "points": ["일단 적재하고 웨어하우스 안에서 변환"], "foot": "클라우드 웨어하우스가 강력해지며 흔해짐" }
+        ] },
+      { "type": "compare", "title": "배치 vs 스트리밍",
+        "cols": [
+          { "title": "배치", "points": ["하루 한 번 집계", "Airflow로 스케줄"] },
+          { "title": "스트리밍", "points": ["실시간 처리", "Kafka + Flink/Kafka Streams", "이상 거래 탐지, 실시간 랭킹"] }
+        ],
+        "caption": "CDC(Debezium)는 DB 변경 로그(binlog, WAL)를 읽어 앱 코드 수정 없이 복제합니다. 품질 검사, 스키마 변경, 개인정보 마스킹이 운영의 핵심." }
+    ],
+    "s21-5": [
+      { "type": "matrix", "title": "기타 특수 저장소",
+        "headers": ["용도", "저장소"],
+        "rows": [
+          ["시계열 메트릭", "Prometheus, InfluxDB, TimescaleDB"],
+          ["그래프 관계", "Neo4j, Neptune"],
+          ["벡터(임베딩) 유사도 검색", "pgvector, Pinecone, Milvus, OpenSearch k-NN"],
+          ["설정과 조정 정보", "etcd, ZooKeeper, Consul"],
+          ["대용량 키-값", "DynamoDB, Cassandra, Bigtable"]
+        ] },
+      { "type": "callout", "tone": "warn",
+        "text": "\"이미 있는 PostgreSQL로 충분한가?\"를 먼저 묻습니다.",
+        "sub": "저장소를 늘릴수록 운영할 것, 동기화할 것, 장애 지점도 늘어납니다." }
+    ],
+    "practice": [
+      { "type": "seq", "title": "상황 1. 프로필 사진과 동영상 업로드",
+        "actors": ["브라우저", "서버", "스토리지", "큐", "워커"],
+        "steps": [
+          { "from": "브라우저", "to": "서버", "label": "POST /v1/uploads" },
+          { "from": "서버", "to": "서버", "label": "권한·크기·형식 검사" },
+          { "from": "서버", "to": "브라우저", "label": "서명된 업로드 URL (5분)" },
+          { "from": "브라우저", "to": "스토리지", "label": "PUT (서버를 거치지 않음)", "tone": "accent" },
+          { "from": "스토리지", "to": "큐", "label": "업로드 완료 이벤트" },
+          { "from": "큐", "to": "워커", "label": "처리 요청" },
+          { "note": "바이러스 검사, 썸네일, 메타데이터, 실제 형식 재확인", "at": "워커" },
+          { "note": "조회는 CDN 주소로", "at": "스토리지", "tone": "ok" }
+        ],
+        "caption": "2단계 검사는 브라우저가 신고한 값일 뿐입니다. 크기는 스토리지가 강제(`content-length-range`)하고, 키는 서버가 만든 `uploads/{user_id}/{uuid}`로." },
+      { "type": "timeline", "title": "상황 2. 수명 주기 규칙",
+        "items": [
+          { "t": "7일", "label": "완료 안 된 분할 업로드 삭제" },
+          { "t": "30일", "label": "로그 → 저빈도 접근 등급" },
+          { "t": "180일", "label": "로그 → 아카이브 등급" },
+          { "t": "2년", "label": "로그 삭제", "tone": "muted" }
+        ] },
+      { "type": "matrix", "title": "상황 5. 어떤 저장소에 둘지",
+        "headers": ["데이터", "저장소", "이유"],
+        "rows": [
+          ["주문, 결제, 회원", "관계형 DB", "트랜잭션과 정합성"],
+          ["세션, 캐시, 순위, 요청 한도", "Redis", "빠르고 만료 지원"],
+          ["이미지, 영상, 백업, 로그 원본", "객체 스토리지", "싸고 사실상 무제한"],
+          ["검색 색인", "검색 엔진", "전문 검색과 집계"],
+          ["클릭 로그, 지표", "시계열 DB 또는 웨어하우스", "쓰기 많고 시간 범위 조회"],
+          ["채팅, 피드 (막대, 키로만 조회)", "DynamoDB, Cassandra", "수평 확장"]
+        ],
+        "caption": "검색 엔진에는 DB와 각각 쓰는 이중 쓰기 대신 큐나 CDC로 반영하고, 인덱스 교체는 별칭(alias)을 옮겨 무중단으로." }
+    ]
+  }
+}

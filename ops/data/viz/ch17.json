@@ -1,0 +1,165 @@
+{
+  "id": "ch17",
+  "hook": "모든 상자에서 뻗어 나와 모이는 눈. 메트릭·트레이스·로그로 보고, SLO로 충분히 좋은지 판단한다.",
+  "sections": {
+    "inmap": [
+      { "type": "flow", "title": "보는 순서: 세 가지 눈",
+        "nodes": [
+          { "label": "알림", "tone": "warn" },
+          { "label": "메트릭", "sub": "무엇이 이상한가 (17.2)", "tone": "accent" },
+          { "label": "트레이스", "sub": "어느 구간이 느린가 (17.4)", "tone": "accent" },
+          { "label": "로그", "sub": "그 구간에서 왜 그랬나 (17.3)", "tone": "accent" }
+        ],
+        "caption": "무엇을 잴까: 요청을 받는 상자는 요청 수·오류 수·응답 시간, 자원은 사용률·대기열·오류 (17.2)." },
+      { "type": "flow", "title": "얼마나 좋아야 하나 (17.5)",
+        "nodes": [
+          { "label": "SLI", "sub": "잰 값" },
+          { "label": "SLO", "sub": "목표: 99.9%" },
+          { "label": "에러 버짓", "sub": "허용된 실패량", "edge": "다 쓰면" },
+          { "label": "변경을 멈춤", "tone": "bad" }
+        ] },
+      { "type": "triage", "title": "부품별로 잘못되면 보이는 것",
+        "heads": ["부품", "잘못되면 보이는 것", "확인"],
+        "rows": [
+          { "symptom": "메트릭", "cause": "평균에 가려 일부 사용자의 실패가 안 보임", "check": "백분위수, 경로별 분해", "tone": "bad" },
+          { "symptom": "로그", "cause": "필요한 순간에 없거나 너무 많아 못 찾음", "check": "요청 ID로 검색되는지" },
+          { "symptom": "트레이스", "cause": "서비스 사이에서 추적이 끊김", "check": "추적 ID 전파" },
+          { "symptom": "SLO", "cause": "무엇이 장애인지 합의가 없음", "check": "SLO 문서와 에러 버짓" },
+          { "symptom": "알림", "cause": "알림 피로, 진짜 장애를 놓침", "check": "알림당 조치 비율" },
+          { "symptom": "합성 모니터링", "cause": "서버는 정상인데 접속 불가를 모름", "check": "외부 점검 결과" }
+        ] }
+    ],
+    "s17-1": [
+      { "type": "compare", "title": "관측성의 세 기둥",
+        "cols": [
+          { "title": "메트릭", "sub": "시간에 따른 숫자", "points": ["잘못됐나? 얼마나?", "Prometheus, Grafana, CloudWatch, Datadog"] },
+          { "title": "로그", "sub": "개별 사건의 기록", "points": ["정확히 무슨 일이 있었나?", "ELK/OpenSearch, Loki, CloudWatch Logs"] },
+          { "title": "트레이스", "sub": "요청 하나의 경로와 구간별 시간", "points": ["어디서 느려졌나?", "Jaeger, Tempo, Zipkin, X-Ray"] }
+        ],
+        "caption": "**OpenTelemetry**는 셋을 하나의 표준으로 수집하는 규격이자 SDK입니다. 벤더에 묶이지 않으려면 이것으로 계측합니다." },
+      { "type": "callout", "text": "메트릭은 **무엇이**, 트레이스는 **어디서**, 로그는 **왜**를 알려 줍니다. 그리고 평균은 거짓말을 합니다.", "tone": "accent" }
+    ],
+    "s17-2": [
+      { "type": "compare", "title": "무엇을 잴 것인가",
+        "cols": [
+          { "title": "RED", "sub": "서비스용", "points": ["**R**ate: 초당 요청 수", "**E**rrors: 에러율", "**D**uration: 응답 시간 분포"] },
+          { "title": "USE", "sub": "자원용: CPU, 메모리, 디스크, 네트워크", "points": ["**U**tilization: 사용률", "**S**aturation: 포화도(대기열)", "**E**rrors: 에러 수"] },
+          { "title": "4대 황금 신호", "sub": "구글 SRE", "points": ["지연", "트래픽", "에러", "포화도"], "tone": "accent" }
+        ] },
+      { "type": "scale", "title": "평균을 믿지 마라", "linear": true,
+        "items": [
+          { "label": "평균 응답", "value": 100, "display": "100ms", "tone": "ok" },
+          { "label": "100명 중 1명", "value": 5000, "display": "5초를 기다릴 수 있음", "tone": "bad" }
+        ],
+        "caption": "p50, p95, p99를 봅니다. 내부 호출 100번이면 사용자의 약 63%(1 − 0.99^100)가 p99보다 느린 호출을 한 번은 겪습니다." },
+      { "type": "cards", "title": "메트릭 유형과 함정 (Prometheus)",
+        "items": [
+          { "title": "Counter", "body": "누적, 증가만" },
+          { "title": "Gauge", "body": "현재값, 오르내림" },
+          { "title": "Histogram", "body": "구간별 분포. SLO 기준값이 버킷 경계에 오게" },
+          { "title": "카디널리티 폭발", "body": "레이블에 사용자 ID처럼 무한한 값 → 시계열 폭증", "tone": "bad" },
+          { "title": "백분위수는 평균 낼 수 없음", "body": "버킷을 먼저 합친 뒤(`sum by (le)`) 계산", "tone": "warn" }
+        ] }
+    ],
+    "s17-3": [
+      { "type": "flow", "title": "로그가 모이는 길",
+        "nodes": [
+          { "label": "컨테이너", "sub": "구조화 로그(JSON)", "edge": "표준 출력" },
+          { "label": "수집기", "sub": "Fluent Bit, Vector" },
+          { "label": "중앙 저장소", "sub": "서버는 사라져도 로그는 남음", "tone": "ok" }
+        ] },
+      { "type": "cards", "title": "로그 규칙",
+        "items": [
+          { "title": "레벨", "body": "DEBUG < INFO < WARN < ERROR. 운영은 보통 INFO 이상" },
+          { "title": "마스킹", "body": "비밀번호, 토큰, 카드번호, 주민번호는 절대 남기지 않음", "tone": "bad" },
+          { "title": "비용", "body": "로그는 비쌈. 보관 기간과 샘플링을 정함", "tone": "warn" }
+        ] }
+    ],
+    "s17-4": [
+      { "type": "tree", "title": "트레이스: GET /checkout 820ms",
+        "root": { "label": "GET /checkout", "sub": "820ms", "children": [
+          { "label": "auth-service", "sub": "15ms" },
+          { "label": "cart-service", "sub": "40ms", "children": [ { "label": "redis GET", "sub": "2ms" } ] },
+          { "label": "payment-service", "sub": "750ms ← 병목", "tone": "bad", "children": [ { "label": "외부 PG API", "sub": "730ms", "tone": "bad" } ] }
+        ] },
+        "caption": "트레이스 ID를 `traceparent` 헤더로 전파하고, 각 구간은 스팬(시작, 끝, 부모)으로 기록합니다. 로그에도 같은 trace_id를 남깁니다." },
+      { "type": "compare", "title": "샘플링",
+        "cols": [
+          { "title": "헤드 샘플링", "sub": "요청 시작 때 일정 비율", "points": ["간단함", "필요한 트레이스가 빠질 수 있음"], "tone": "warn" },
+          { "title": "테일 샘플링", "sub": "요청이 끝난 뒤 수집기에서", "points": ["에러와 느린 요청을 우선 보관", "OpenTelemetry Collector 등"], "tone": "ok" }
+        ] }
+    ],
+    "s17-5": [
+      { "type": "layers", "title": "SLI, SLO, SLA",
+        "items": [
+          { "tag": "SLI", "label": "지표", "sub": "성공한 요청 비율, 300ms 안에 끝난 비율" },
+          { "tag": "SLO", "label": "내부 목표", "sub": "30일간 가용성 99.9%", "tone": "accent" },
+          { "tag": "SLA", "label": "고객과의 계약", "sub": "99.5% 미만이면 요금 10% 환불", "tone": "warn" }
+        ],
+        "caption": "SLO는 SLA보다 엄격하게 잡아 여유를 둡니다." },
+      { "type": "scale", "title": "30일 동안 허용되는 장애",
+        "items": [
+          { "label": "99%", "value": 432, "display": "약 7.2시간 (연 3.65일)" },
+          { "label": "99.9%", "value": 43, "display": "약 43분 (연 8.8시간)", "tone": "accent" },
+          { "label": "99.99%", "value": 4.3, "display": "약 4.3분 (연 53분)" },
+          { "label": "99.999%", "value": 0.433, "display": "약 26초 (연 5.3분)" }
+        ],
+        "caption": "9가 하나 늘 때마다 비용이 크게 늘고, 의존 서비스의 가용성은 곱해집니다(99.9% 3개 직렬 ≈ 99.7%)." },
+      { "type": "branch", "title": "에러 버짓 = 100% − SLO",
+        "from": { "label": "에러 버짓", "sub": "99.9%면 한 달 43분", "tone": "accent" },
+        "to": [
+          { "label": "빠르게 배포·실험", "edge": "남으면", "tone": "ok" },
+          { "label": "배포 멈추고 안정성 작업", "edge": "다 쓰면", "tone": "bad" }
+        ] }
+    ],
+    "s17-6": [
+      { "type": "compare", "title": "증상에 알림하라, 원인에 하지 마라",
+        "cols": [
+          { "title": "원인 알림", "points": ["CPU 80%", "사용자가 괜찮아도 새벽에 깨움"], "tone": "bad" },
+          { "title": "증상 알림", "points": ["에러율 급증", "p99 2초 초과", "번 레이트: 버짓 소진 속도(짧은 창 + 긴 창)"], "tone": "ok" }
+        ] },
+      { "type": "cards", "title": "좋은 알림",
+        "items": [
+          { "title": "사람이 행동해야 하는 것만", "body": "쓸모없는 알림이 많으면 알림 피로" },
+          { "title": "런북 링크", "body": "대응 절차를 붙임" },
+          { "title": "심각도 구분", "body": "호출(즉시) vs 티켓(업무 시간)" }
+        ] }
+    ],
+    "s17-7": [
+      { "type": "cards", "title": "보는 자리 세 가지",
+        "items": [
+          { "title": "대시보드", "body": "서비스마다 RED + 의존성 패널, 배포 시점 표시", "tag": "안" },
+          { "title": "합성 모니터링", "body": "가짜 사용자가 로그인·검색·결제를 주기적으로 실행", "tag": "밖" },
+          { "title": "RUM", "body": "브라우저와 앱에서 실제 로딩 시간과 에러", "tag": "사용자" }
+        ] }
+    ],
+    "practice": [
+      { "type": "timeline", "title": "상황 2. SLO와 번 레이트 알림",
+        "items": [
+          { "t": "SLI", "label": "주문 API가 500ms 안에 성공한 비율" },
+          { "t": "SLO", "label": "30일 기준 99.9%", "tone": "accent" },
+          { "t": "버짓", "label": "요청의 0.1%", "sub": "전면 장애로 30일 중 약 43분" },
+          { "t": "호출", "label": "1시간 동안 14배 속도로 소진", "sub": "이대로면 이틀 안에 바닥 → 즉시 전화", "tone": "bad" },
+          { "t": "티켓", "label": "6시간 동안 6배 속도로 소진", "sub": "업무 시간에 처리", "tone": "warn" }
+        ] },
+      { "type": "scale", "title": "상황 4. 주문 API가 3초: 트레이스 한 개", "linear": true,
+        "items": [
+          { "label": "POST /v1/orders", "value": 3012, "display": "3,012ms" },
+          { "label": "auth verify", "value": 12, "display": "12ms" },
+          { "label": "orders-db INSERT", "value": 18, "display": "18ms" },
+          { "label": "inventory reserve", "value": 35, "display": "35ms" },
+          { "label": "payment authorize", "value": 2930, "display": "2,930ms ← 범인", "tone": "bad" },
+          { "label": "└ 외부 PG /charge", "value": 2920, "display": "2,920ms", "tone": "bad" }
+        ] },
+      { "type": "flow", "dir": "v", "title": "상황 5. 새벽 알림, 무엇부터 보나",
+        "nodes": [
+          { "label": "1. 대시보드", "sub": "언제부터, 얼마나, 어느 경로" },
+          { "label": "2. 배포·설정 변경?", "sub": "있었다면 먼저 되돌림", "tone": "accent", "edge": "없으면" },
+          { "label": "3. 의존성 지표", "sub": "DB, 캐시, 외부 API" },
+          { "label": "4. 오류 로그", "sub": "메시지별로 묶어 가장 많은 것" },
+          { "label": "5. 느린 요청의 트레이스" }
+        ],
+        "caption": "라벨에는 종류가 적은 값(서비스, `/orders/:id`, 상태 코드)만. 사용자 ID·전체 URL은 로그와 트레이스에." }
+    ]
+  }
+}
