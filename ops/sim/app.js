@@ -47,6 +47,14 @@
       edges: [['user', 'br'], ['br', 'cdn'], ['br', 'api'], ['br', 'third'], ['cdn', 'origin'], ['api', 'db'], ['br', 'mon']],
     },
   };
+  // 폰처럼 좁은 화면에서는 같은 지도를 위에서 아래로 흐르게 다시 배치한다(글자가 읽히는 크기 유지).
+  const NARROW = {
+    back: { view: [340, 330], bw: 78, nodes: { user: [170, 28, '사용자'], dns: [48, 108, 'DNS'], lb: [170, 108, '로드밸런서'], cdn: [292, 108, 'CDN'],
+      app: [170, 196, '앱 서버'], cache: [44, 296, '캐시'], db: [128, 296, 'DB'], ext: [212, 296, '외부 API'], queue: [296, 296, '큐 · 워커'] } },
+    front: { view: [340, 320], bw: 92, nodes: { user: [170, 28, '사용자'], br: [170, 106, '브라우저'], mon: [290, 106, '오류 수집'],
+      cdn: [54, 194, 'CDN · 파일'], api: [170, 194, 'API 서버'], third: [286, 194, '서드파티'], origin: [54, 284, '원본 저장소'], db: [170, 284, 'DB'] } },
+  };
+  const narrowMQ = matchMedia('(max-width: 600px)');
   let NODES = MAPS.back.nodes, EDGES = MAPS.back.edges, TILES = TILESETS.back, mapName = '';
   const edgeKey = (a, b) => (EDGES.some((e) => e[0] === a && e[1] === b) ? a + '-' + b : b + '-' + a);
 
@@ -60,7 +68,12 @@
   let nodeEls = {};
   function buildMap(name) {
     if (name === mapName) return;
-    mapName = name; NODES = MAPS[name].nodes; EDGES = MAPS[name].edges; TILES = TILESETS[name];
+    mapName = name; EDGES = MAPS[name].edges; TILES = TILESETS[name];
+    const narrow = narrowMQ.matches ? NARROW[name] : null;
+    NODES = narrow ? narrow.nodes : MAPS[name].nodes;
+    const bw = narrow ? narrow.bw : 104;
+    map.setAttribute('viewBox', narrow ? `0 0 ${narrow.view[0]} ${narrow.view[1]}` : '0 0 716 316');
+    map.classList.toggle('narrow', !!narrow);
     while (map.firstChild) map.removeChild(map.firstChild);
     while (gDots.firstChild) gDots.removeChild(gDots.firstChild);
     nodeEls = {}; dots = [];
@@ -69,7 +82,7 @@
     Object.keys(NODES).forEach((id) => {
       const [x, y, label] = NODES[id];
       const g = sv('g', { class: 'node', 'data-id': id });
-      g.appendChild(sv('rect', { x: x - 52, y: y - 19, width: 104, height: 38, rx: 2 }));
+      g.appendChild(sv('rect', { x: x - bw / 2, y: y - 19, width: bw, height: 38, rx: 2 }));
       const t = sv('text', { x, y: y + 5, 'text-anchor': 'middle' }); t.textContent = label;
       g.appendChild(t); map.appendChild(g); nodeEls[id] = g;
     });
@@ -262,6 +275,7 @@
   // sim.html#<상황 id> 로 바로 열기 (교과서의 링크가 이 주소를 쓴다)
   const fromHash = () => { const k = SC.findIndex((x) => x.id === location.hash.slice(1)); return k < 0 ? 0 : k; };
   load(fromHash());
+  narrowMQ.addEventListener('change', () => { const name = mapName; mapName = ''; buildMap(name); paintNodes(); });
   // 교과서에서 상황을 골라 들어왔으면, 목록이 위에 쌓이는 좁은 화면에서도 바로 그 상황을 보여 준다.
   if (location.hash.length > 1 && matchMedia('(max-width: 1080px)').matches) requestAnimationFrame(() => $('#stage').scrollIntoView({ block: 'start' }));
   window.addEventListener('hashchange', () => { const k = fromHash(); if (k !== S.i) { load(k); $('#stage').scrollIntoView({ block: 'start' }); } });
